@@ -1,0 +1,634 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DBL — Plans &amp; Pricing (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warm-ivory': '#F5F2EC',
+        'natural-linen': '#EBE5DA',
+        'soft-charcoal': '#25221E',
+        'walnut-accent': '#765239',
+        'natural-walnut': '#A47750',
+        'champagne': '#C6A77F',
+        'muted-sage': '#89917C',
+        'secondary-text': '#777168',
+        'border-sand': '#DED7CC',
+        'sage-tint': '#ECF4DB',
+        'sage-deep': '#424938',
+        'walnut-tint': '#FFEDE4',
+        'walnut-deep': '#472914',
+        'light-primary': '#765239',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE4',
+        'light-on-primary-container': '#2E1503',
+        'light-secondary': '#59614E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#ECF4DB',
+        'light-on-secondary-container': '#171E0F',
+        'light-surface': '#F5F2EC',
+        'light-surface-container-low': '#FAF8F4',
+        'light-surface-container': '#EBE5DA',
+        'light-surface-container-high': '#E4DDD0',
+        'light-on-surface': '#25221E',
+        'light-on-surface-variant': '#635E55',
+        'light-outline': '#DED7CC',
+        'light-outline-variant': '#CDC5BB',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#C2CEDB',
+        'dark-on-primary': '#12161C',
+        'dark-primary-container': '#262D38',
+        'dark-on-primary-container': '#E3EAF2',
+        'dark-secondary': '#9FB3AC',
+        'dark-on-secondary': '#121A17',
+        'dark-secondary-container': '#222E2A',
+        'dark-on-secondary-container': '#D6E5DF',
+        'dark-surface': '#111317',
+        'dark-surface-container-low': '#181B20',
+        'dark-surface-container': '#21252C',
+        'dark-surface-container-high': '#2A3038',
+        'dark-on-surface': '#ECEFF4',
+        'dark-on-surface-variant': '#9BA5B4',
+        'dark-outline': '#2E343E',
+        'dark-outline-variant': '#3E4654',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '64px',
+        'section-lg': '96px',
+        'page-margin': '48px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '70px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'display-md': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0.05px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0.15px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.85px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '280ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Manrope:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  html { scroll-behavior: smooth; }
+  a { text-decoration: none; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased dark:bg-dark-surface dark:text-dark-on-surface">
+  <div id="top" class="min-h-[884px] flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Mobile Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline dark:bg-dark-surface dark:border-dark-outline">
+      <div class="px-5 h-16 flex items-center justify-between gap-4">
+        <a href="../homepage/HomepageMobile.html" class="inline-flex items-center gap-2.5 text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
+          <span class="inline-flex items-center gap-1" aria-hidden="true">
+            <span class="w-1 h-4 bg-walnut-accent"></span>
+            <span class="w-1 h-4 bg-natural-walnut"></span>
+            <span class="w-1 h-4 bg-champagne"></span>
+          </span>
+          <span class="font-headline text-title-lg tracking-tight">DBL</span>
+        </a>
+        <div class="flex items-center gap-2">
+          <button id="theme-toggle" type="button" aria-label="Theme: Light" title="Theme: Light" class="shrink-0 inline-flex items-center justify-center p-2 rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface">
+            <span id="theme-toggle-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">light_mode</span>
+          </button>
+          <a href="../marketplace/MarketplaceMobile.html" class="inline-flex items-center justify-center px-3.5 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-md dark:bg-dark-primary dark:text-dark-on-primary whitespace-nowrap">Projects</a>
+        
+          <button id="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:border-dark-outline dark:hover:bg-dark-surface-container">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+    
+      <!-- Responsive Navigation Drawer (<= 768px / Tablet & Mobile) -->
+      <nav id="mobile-nav-drawer" aria-label="Mobile navigation" class="hidden lg:hidden border-t border-light-outline bg-light-surface px-6 py-5 dark:bg-dark-surface dark:border-dark-outline">
+        <div class="flex flex-col gap-3">
+          <a href="../homepage/HomepageMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Home</a>
+          <a href="../marketplace/MarketplaceMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Explore Projects</a>
+          <a href="../talent-workspace/TalentWorkspaceMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">For Talent</a>
+          <a href="../business-workspace/BusinessWorkspaceMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">For Businesses</a>
+          <a href="../pricing/PricingMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Plans &amp; Pricing</a>
+          <a href="../services/BusinessServicesMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Business Services</a>
+          <a href="../billing/SubscriptionBillingMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Billing</a>
+          <a href="../admin-revenue/MonetizationDashboardMobile.html" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Revenue Dashboard</a>
+          <a href="../auth/AuthOnboardingMobile.html?mode=signin" class="font-label text-label-lg text-light-on-surface py-1.5 hover:text-light-primary transition-colors duration-state-change dark:text-dark-on-surface dark:hover:text-dark-primary whitespace-nowrap">Sign In</a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="flex-1">
+      <section class="bg-light-surface border-b border-light-outline px-5 pt-8 pb-6 flex flex-col gap-5 dark:bg-dark-surface dark:border-dark-outline">
+        <div class="flex flex-col gap-2">
+          <span class="font-label text-label-md uppercase tracking-widest text-walnut-accent dark:text-dark-primary">Optional Memberships</span>
+          <h1 class="font-display text-display-md-mobile text-light-on-surface text-balance dark:text-dark-on-surface">Core access stays free.</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty dark:text-dark-on-surface-variant">Upgrade only for workflow convenience and visibility.</p>
+        </div>
+
+        <div class="grid grid-cols-2 rounded border border-light-outline bg-light-surface-container-low p-1 gap-1 dark:bg-dark-surface-container-low dark:border-dark-outline" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-role-tab="business" class="role-tab py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md dark:bg-dark-primary dark:text-dark-on-primary">Businesses</button>
+          <button type="button" role="tab" aria-selected="false" data-role-tab="talent" class="role-tab py-2 rounded-sm text-light-on-surface-variant font-label text-label-md dark:text-dark-on-surface-variant">Talent</button>
+        </div>
+      </section>
+
+      <section id="panel-business" class="role-panel bg-light-surface-container-low px-5 py-8 flex flex-col gap-5 dark:bg-dark-surface-container-low">
+        <article class="rounded-md border border-light-outline bg-light-surface p-6 flex flex-col gap-5 dark:bg-dark-surface dark:border-dark-outline">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="font-label text-label-sm uppercase tracking-wider text-sage-deep dark:text-dark-secondary">Standard</span>
+              <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">DBL Free</h2>
+            </div>
+            <span class="font-headline text-headline-lg-mobile tabular-nums">$0</span>
+          </div>
+          <ul class="flex flex-col gap-2 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <li>• Basic project posting free forever</li>
+            <li>• Applicant review &amp; completion sign-off</li>
+          </ul>
+          <a href="../business-workspace/BusinessWorkspaceMobile.html" class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded border border-light-outline-variant font-label text-label-lg text-light-on-surface dark:text-dark-on-surface dark:border-dark-outline-variant">Continue Free</a>
+        </article>
+
+        <article class="rounded-md border border-walnut-accent bg-light-surface p-6 flex flex-col gap-5 dark:bg-dark-surface dark:border-dark-primary">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="inline-flex px-2 py-0.5 rounded-sm bg-walnut-tint text-walnut-deep font-label text-label-sm uppercase dark:bg-dark-primary-container dark:text-dark-on-primary-container">Business Pro</span>
+              <h2 class="font-headline text-title-lg text-light-on-surface mt-1 dark:text-dark-on-surface">DBL Business Pro</h2>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-lg-mobile tabular-nums">$29</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant block dark:text-dark-on-surface-variant">/mo</span>
+            </div>
+          </div>
+          <ul class="flex flex-col gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+            <li>• Featured project listings &amp; priority visibility</li>
+            <li>• Enhanced business profile &amp; analytics</li>
+            <li>• Advanced applicant filtering</li>
+            <li>• Multiple simultaneous project management</li>
+          </ul>
+          <a href="../billing/SubscriptionBillingMobile.html?plan=business-pro" class="w-full inline-flex items-center justify-center px-4 py-3 rounded bg-light-primary text-light-on-primary font-label text-label-lg dark:bg-dark-primary dark:text-dark-on-primary">Subscribe — $29/mo</a>
+        </article>
+
+        <div class="rounded-md border border-light-outline bg-light-surface p-5 flex items-center justify-between gap-3 dark:bg-dark-surface dark:border-dark-outline">
+          <div>
+            <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Promote a single listing</h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Featured ($9) or Premium ($19)</p>
+          </div>
+          <a href="../featured-checkout/FeaturedCheckoutMobile.html" class="shrink-0 px-3.5 py-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface dark:border-dark-outline-variant">Upgrade</a>
+        </div>
+      </section>
+
+      <section id="panel-talent" class="role-panel hidden bg-light-surface-container-low px-5 py-8 flex flex-col gap-5 dark:bg-dark-surface-container-low">
+        <article class="rounded-md border border-light-outline bg-light-surface p-6 flex flex-col gap-5 dark:bg-dark-surface dark:border-dark-outline">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="font-label text-label-sm uppercase tracking-wider text-sage-deep dark:text-dark-secondary">Standard</span>
+              <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Talent Free</h2>
+            </div>
+            <span class="font-headline text-headline-lg-mobile tabular-nums">$0</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Applying to projects, basic profile, and ordinary opportunities remain free.</p>
+          <a href="../talent-workspace/TalentWorkspaceMobile.html" class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded border border-light-outline-variant font-label text-label-lg text-light-on-surface dark:text-dark-on-surface dark:border-dark-outline-variant">Continue Free</a>
+        </article>
+
+        <article class="rounded-md border border-walnut-accent bg-light-surface p-6 flex flex-col gap-5 dark:bg-dark-surface dark:border-dark-primary">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="inline-flex px-2 py-0.5 rounded-sm bg-walnut-tint text-walnut-deep font-label text-label-sm uppercase dark:bg-dark-primary-container dark:text-dark-on-primary-container">Talent Pro</span>
+              <h2 class="font-headline text-title-lg text-light-on-surface mt-1 dark:text-dark-on-surface">DBL Talent Pro</h2>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-lg-mobile tabular-nums">$7</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant block dark:text-dark-on-surface-variant">/mo</span>
+            </div>
+          </div>
+          <ul class="flex flex-col gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+            <li>• Enhanced portfolio profile &amp; customization</li>
+            <li>• Custom profile URL (dbl.work/name)</li>
+            <li>• Portfolio analytics &amp; verified skill assessments</li>
+          </ul>
+          <a href="../billing/SubscriptionBillingMobile.html?plan=talent-pro" class="w-full inline-flex items-center justify-center px-4 py-3 rounded bg-light-primary text-light-on-primary font-label text-label-lg dark:bg-dark-primary dark:text-dark-on-primary">Subscribe — $7/mo</a>
+        </article>
+      </section>
+    </main>
+
+    <footer class="bg-light-surface-container border-t border-light-outline py-8 px-5 flex items-center justify-between dark:bg-dark-surface-container dark:border-dark-outline">
+      <a href="../homepage/HomepageMobile.html" class="hover:text-light-primary dark:hover:text-dark-primary transition-colors"><span class="font-headline text-title-md">DBL</span></a>
+      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">© 2026 DBL</span>
+    </footer>
+
+  </div>
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.role-tab');
+      if (window.location.hash === '#talent-pro') { var tt = document.querySelector('[data-role-tab="talent"]'); if (tt) tt.click(); }
+
+      var panels = { business: document.getElementById('panel-business'), talent: document.getElementById('panel-talent') };
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-role-tab');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.className = active
+              ? 'role-tab py-2 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md dark:bg-dark-primary dark:text-dark-on-primary'
+              : 'role-tab py-2 rounded-sm text-light-on-surface-variant font-label text-label-md dark:text-dark-on-surface-variant';
+          });
+          Object.keys(panels).forEach(function (key) { panels[key].classList.toggle('hidden', key !== target); });
+        });
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var STORAGE_KEY = "dbl-theme", modes = ["light", "dark", "auto"], icons = { auto: "brightness_auto", light: "light_mode", dark: "dark_mode" }, titles = { auto: "Theme: Auto (System)", light: "Theme: Light", dark: "Theme: Dark" }, mql = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      var channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(STORAGE_KEY) : null;
+      function isValidMode(v) { return modes.indexOf(v) !== -1; }
+      function getSavedMode() {
+        try { var q = new URLSearchParams(window.location.search).get("theme"); if (isValidMode(q)) { saveMode(q, true); return q; } } catch (e) {}
+        try { var ls = localStorage.getItem(STORAGE_KEY); if (isValidMode(ls)) return ls; } catch (e) {}
+        try { var ss = sessionStorage.getItem(STORAGE_KEY); if (isValidMode(ss)) return ss; } catch (e) {}
+        try { if (window.name && window.name.indexOf(STORAGE_KEY + ":") === 0) { var wn = window.name.slice(STORAGE_KEY.length + 1); if (isValidMode(wn)) return wn; } } catch (e) {}
+        return "light";
+      }
+      function saveMode(mode, skipBroadcast) {
+        try { localStorage.setItem(STORAGE_KEY, mode); } catch (e) {}
+        try { sessionStorage.setItem(STORAGE_KEY, mode); } catch (e) {}
+        try { if (!window.name || window.name.indexOf(STORAGE_KEY + ":") === 0) window.name = STORAGE_KEY + ":" + mode; } catch (e) {}
+        if (!skipBroadcast && channel) { try { channel.postMessage({ mode: mode }); } catch (e) {} }
+      }
+      function applyTheme(mode) {
+        var isDark = mode === "dark" || (mode === "auto" && mql && mql.matches);
+        document.documentElement.classList.toggle("dark", !!isDark);
+        var btn = document.getElementById("theme-toggle"), icon = document.getElementById("theme-toggle-icon");
+        if (icon) icon.textContent = icons[mode];
+        if (btn) { btn.setAttribute("aria-label", titles[mode]); btn.setAttribute("title", titles[mode]); }
+      }
+      var currentMode = getSavedMode();
+      applyTheme(currentMode);
+      if (mql) {
+        var onSystemChange = function () { if (currentMode === "auto") applyTheme("auto"); };
+        if (mql.addEventListener) mql.addEventListener("change", onSystemChange);
+        else if (mql.addListener) mql.addListener(onSystemChange);
+      }
+      window.addEventListener("storage", function (e) {
+        if (e.key === STORAGE_KEY && isValidMode(e.newValue) && e.newValue !== currentMode) { currentMode = e.newValue; applyTheme(currentMode); }
+      });
+      if (channel) {
+        channel.addEventListener("message", function (e) {
+          if (e.data && isValidMode(e.data.mode) && e.data.mode !== currentMode) { currentMode = e.data.mode; saveMode(currentMode, true); applyTheme(currentMode); }
+        });
+      }
+      document.addEventListener("click", function (e) {
+        var link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+        if (!link) return;
+        var rawHref = link.getAttribute("href");
+        if (!rawHref || rawHref.charAt(0) === "#" || /^(https?:|mailto:|tel:|javascript:)/i.test(rawHref) || rawHref.indexOf(".html") === -1) return;
+        try { var parts = rawHref.split("#"); var baseAndQuery = parts[0].split("?"); var qp = new URLSearchParams(baseAndQuery[1] || ""); qp.set("theme", currentMode); link.setAttribute("href", baseAndQuery[0] + "?" + qp.toString() + (parts[1] ? "#" + parts[1] : "")); } catch (err) {}
+      });
+      var toggleBtn = document.getElementById("theme-toggle");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+          currentMode = modes[(modes.indexOf(currentMode) + 1) % modes.length];
+          saveMode(currentMode); applyTheme(currentMode);
+        });
+      }
+    })();
+  </script>
+  <script>
+    (function () {
+      // 1. Responsive Burger Menu (<= 768px & Tablet/Mobile)
+      var toggle = document.getElementById("mobile-menu-toggle") || document.getElementById("tablet-menu-toggle");
+      var drawer = document.getElementById("mobile-nav-drawer") || document.getElementById("tablet-nav-drawer");
+      if (toggle && drawer && !toggle.dataset.dblMenuBound) {
+        toggle.dataset.dblMenuBound = "1";
+        var icon = toggle.querySelector(".material-symbols-outlined");
+        toggle.addEventListener("click", function () {
+          var isHidden = drawer.classList.toggle("hidden");
+          toggle.setAttribute("aria-expanded", isHidden ? "false" : "true");
+          if (icon) icon.textContent = isHidden ? "menu" : "close";
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && !drawer.classList.contains("hidden")) {
+            drawer.classList.add("hidden");
+            toggle.setAttribute("aria-expanded", "false");
+            if (icon) icon.textContent = "menu";
+          }
+        });
+        drawer.querySelectorAll("a").forEach(function (a) {
+          a.addEventListener("click", function () {
+            drawer.classList.add("hidden");
+            toggle.setAttribute("aria-expanded", "false");
+            if (icon) icon.textContent = "menu";
+          });
+        });
+      }
+
+      // 2. Shared E2E Prototype State (localStorage + BroadcastChannel)
+      var STATE_KEY = "dbl-state";
+      var stateChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(STATE_KEY) : null;
+      var defaultState = {
+        businessPlan: "free",
+        talentPlan: "free",
+        featuredListingTier: "featured",
+        featuredListingTitle: "Lorem Ipsum Dolor Sit Amet",
+        canceled: false,
+        paymentMethod: "Visa ending in 4242",
+        applications: ["Consectetur Adipiscing Elit Brief", "Sed Do Eiusmod Tempor Archive"],
+        publishedProjects: [],
+        quoteRequests: [],
+        invoices: [
+          { date: "Dec 09, 2026", desc: "Business Pro Monthly (Sample)", amount: "$29.00", status: "Paid" },
+          { date: "Nov 18, 2026", desc: "Featured Listing · Lorem Ipsum", amount: "$9.00", status: "Paid" }
+        ]
+      };
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STATE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            return Object.assign({}, defaultState, parsed);
+          }
+        } catch (e) {}
+        return Object.assign({}, defaultState);
+      }
+      function saveState(st) {
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch (e) {}
+        if (stateChannel) { try { stateChannel.postMessage(st); } catch (e) {} }
+      }
+      var state = loadState();
+      var path = window.location.pathname;
+
+      // Pricing page E2E
+      if (path.indexOf("Pricing") !== -1) {
+        var bizCta = document.querySelector('a[href*="SubscriptionBilling"][href*="business-pro"], button[data-plan="business-pro"]');
+        var talCta = document.querySelector('a[href*="SubscriptionBilling"][href*="talent-pro"], button[data-plan="talent-pro"]');
+        document.querySelectorAll('a[href*="SubscriptionBilling"]').forEach(function (el) {
+          var href = el.getAttribute("href") || "";
+          if (href.indexOf("business-pro") !== -1) {
+            if (state.businessPlan === "business-pro" && !state.canceled) el.textContent = "Business Pro Active ✓ (Manage)";
+            el.addEventListener("click", function () {
+              state.businessPlan = "business-pro";
+              state.canceled = false;
+              state.invoices.unshift({ date: "Dec 09, 2026", desc: "DBL Business Pro Monthly", amount: "$29.00", status: "Paid" });
+              saveState(state);
+            });
+          } else if (href.indexOf("talent-pro") !== -1) {
+            if (state.talentPlan === "talent-pro" && !state.canceled) el.textContent = "Talent Pro Active ✓ (Manage)";
+            el.addEventListener("click", function () {
+              state.talentPlan = "talent-pro";
+              state.canceled = false;
+              state.invoices.unshift({ date: "Dec 09, 2026", desc: "DBL Talent Pro Monthly", amount: "$7.00", status: "Paid" });
+              saveState(state);
+            });
+          }
+        });
+      }
+
+      // Featured Checkout E2E
+      if (path.indexOf("FeaturedCheckout") !== -1) {
+        var selectedTier = state.featuredListingTier || "featured";
+        var tierBtns = document.querySelectorAll(".tier-option");
+        tierBtns.forEach(function (btn) {
+          if (btn.getAttribute("data-tier") === selectedTier) btn.click();
+          btn.addEventListener("click", function () {
+            selectedTier = btn.getAttribute("data-tier");
+          });
+        });
+        var cf = document.getElementById("checkout-form");
+        if (cf) {
+          cf.addEventListener("submit", function () {
+            state.featuredListingTier = selectedTier;
+            var sel = document.getElementById("listing-select");
+            if (sel) state.featuredListingTitle = sel.value.split(" · ")[0];
+            var price = selectedTier === "premium" ? "$19.00" : selectedTier === "featured" ? "$9.00" : "$0.00";
+            if (selectedTier !== "standard") {
+              state.invoices.unshift({
+                date: "Dec 09, 2026",
+                desc: (selectedTier === "premium" ? "Premium Placement" : "Featured Listing") + " · " + state.featuredListingTitle,
+                amount: price,
+                status: "Paid"
+              });
+            }
+            saveState(state);
+          });
+        }
+      }
+
+      // Marketplace E2E
+      if (path.indexOf("Marketplace") !== -1) {
+        var grid = document.getElementById("projects-grid") || document.querySelector(".grid.grid-cols-1.md\\:grid-cols-2, main section:nth-of-type(2) > div");
+        var firstCard = document.querySelector(".project-card, article");
+        if (firstCard) {
+          var badgeEl = Array.from(firstCard.querySelectorAll("span")).find(function (s) {
+            return s.textContent.indexOf("Paid Placement") !== -1;
+          });
+          if (state.featuredListingTier === "standard" && badgeEl) {
+            badgeEl.classList.add("hidden");
+            firstCard.classList.remove("border-champagne", "dark:border-dark-primary");
+            firstCard.classList.add("border-light-outline", "dark:border-dark-outline");
+          } else if (badgeEl) {
+            badgeEl.classList.remove("hidden");
+            badgeEl.textContent = state.featuredListingTier === "premium" ? "Premium Placement · Paid" : "Featured · Paid Placement";
+          }
+        }
+        // Render any newly published projects from BusinessWorkspace
+        if (state.publishedProjects && state.publishedProjects.length && grid && firstCard && firstCard.parentElement) {
+          state.publishedProjects.forEach(function (proj) {
+            var art = document.createElement("article");
+            art.className = "project-card h-full rounded-md border border-light-outline bg-light-surface p-7 flex flex-col justify-between gap-6 dark:bg-dark-surface dark:border-dark-outline";
+            art.innerHTML =
+              '<div class="flex flex-col gap-4">' +
+              '  <div class="flex items-start justify-between gap-4">' +
+              '    <div class="flex flex-col gap-1">' +
+              '      <span class="font-label text-label-md uppercase tracking-wider text-walnut-accent dark:text-dark-primary">' + (proj.category || "Design") + '</span>' +
+              '      <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">' + (proj.title || "New Project") + '</h2>' +
+              '      <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Lorem Studio · New</span>' +
+              '    </div>' +
+              '    <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-md">Open</span>' +
+              '  </div>' +
+              '  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"><span class="font-medium text-light-on-surface dark:text-dark-on-surface">Deliverables:</span> ' + (proj.deliverables || "Scoped brief") + '</p>' +
+              '</div>' +
+              '<footer class="pt-4 border-t border-light-outline flex items-center justify-between gap-4 dark:border-dark-outline">' +
+              '  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">' + (proj.hours || "20") + ' hrs est. · ' + (proj.level || "Intermediate") + '</span>' +
+              '  <a href="../project-detail/ProjectDetail.html" class="font-label text-label-lg text-light-primary dark:text-dark-primary whitespace-nowrap">View Brief →</a>' +
+              '</footer>';
+            firstCard.parentElement.appendChild(art);
+          });
+        }
+        // Wire Post a Project buttons to BusinessWorkspace
+        document.querySelectorAll("button").forEach(function (b) {
+          if (b.textContent.trim() === "Post a Project") {
+            b.addEventListener("click", function () {
+              window.location.href = path.indexOf("Mobile") !== -1 ? "../business-workspace/BusinessWorkspaceMobile.html" : "../business-workspace/BusinessWorkspace.html";
+            });
+          }
+        });
+      }
+
+      // ProjectDetail E2E
+      if (path.indexOf("ProjectDetail") !== -1) {
+        var applyForm = document.getElementById("application-form") || document.querySelector("form");
+        if (applyForm) {
+          applyForm.addEventListener("submit", function () {
+            var titleEl = document.querySelector("h1");
+            var title = titleEl ? titleEl.textContent.trim() : "Lorem Ipsum Dolor Sit Amet";
+            if (state.applications.indexOf(title) === -1) {
+              state.applications.unshift(title);
+              saveState(state);
+            }
+          });
+        }
+      }
+
+      // BusinessWorkspace E2E
+      if (path.indexOf("BusinessWorkspace") !== -1) {
+        var offerForm = document.getElementById("offer-form");
+        if (offerForm) {
+          offerForm.addEventListener("submit", function () {
+            var t = document.getElementById("offer-title");
+            var c = document.getElementById("offer-category");
+            var h = document.getElementById("offer-hours");
+            var l = document.getElementById("offer-level");
+            var d = document.getElementById("offer-deliverables");
+            state.publishedProjects.push({
+              title: t ? t.value : "New Scoped Brief",
+              category: c ? c.value : "Design",
+              hours: h ? h.value : "20",
+              level: l ? l.value : "Intermediate",
+              deliverables: d ? d.value : "Scoped deliverables"
+            });
+            saveState(state);
+          });
+        }
+      }
+
+      // TalentWorkspace E2E
+      if (path.indexOf("TalentWorkspace") !== -1) {
+        var appTab = document.querySelector('[data-tab="applications"]');
+        if (appTab && state.applications) {
+          appTab.textContent = "Applications (" + state.applications.length + ")";
+        }
+      }
+
+      // BusinessServices E2E
+      if (path.indexOf("BusinessServices") !== -1) {
+        var qf = document.getElementById("quote-form");
+        if (qf) {
+          qf.addEventListener("submit", function () {
+            var svc = document.getElementById("service-selected");
+            state.quoteRequests.unshift({
+              service: svc ? svc.value : "Website Hosting & Maintenance",
+              date: "Dec 09, 2026"
+            });
+            saveState(state);
+          });
+        }
+      }
+
+      // SubscriptionBilling E2E
+      if (path.indexOf("SubscriptionBilling") !== -1) {
+        var cTitle = document.getElementById("current-plan-title");
+        var cRen = document.getElementById("current-plan-renewal");
+        var cBadge = document.getElementById("plan-status-badge");
+        if (cTitle && cRen && cBadge) {
+          if (state.businessPlan === "business-pro") {
+            cTitle.textContent = "DBL Business Pro";
+            cRen.textContent = state.canceled ? "Reverts to DBL Free at end of period" : "Renews Jan 9, 2027 · $29.00/mo";
+          } else if (state.talentPlan === "talent-pro") {
+            cTitle.textContent = "DBL Talent Pro";
+            cRen.textContent = state.canceled ? "Reverts to DBL Free at end of period" : "Renews Jan 9, 2027 · $7.00/mo";
+          } else {
+            cTitle.textContent = "DBL Free";
+            cRen.textContent = "No recurring charge · Core access free";
+          }
+          cBadge.textContent = state.canceled ? "Cancels Jan 9, 2027" : "Active";
+        }
+        document.querySelectorAll(".plan-switch-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var name = btn.getAttribute("data-plan-name");
+            state.canceled = false;
+            if (name.indexOf("Business Pro") !== -1) {
+              state.businessPlan = "business-pro";
+              state.invoices.unshift({ date: "Dec 09, 2026", desc: "Switched to Business Pro", amount: "$29.00", status: "Paid" });
+            } else if (name.indexOf("Talent Pro") !== -1) {
+              state.talentPlan = "talent-pro";
+              state.invoices.unshift({ date: "Dec 09, 2026", desc: "Switched to Talent Pro", amount: "$7.00", status: "Paid" });
+            } else {
+              state.businessPlan = "free";
+              state.talentPlan = "free";
+            }
+            saveState(state);
+          });
+        });
+        var cancelBtn = document.getElementById("cancel-sub-btn");
+        if (cancelBtn) {
+          cancelBtn.addEventListener("click", function () {
+            state.canceled = true;
+            saveState(state);
+          });
+        }
+      }
+
+      // MonetizationDashboard E2E
+      if (path.indexOf("MonetizationDashboard") !== -1) {
+        var extraMrr = (state.businessPlan === "business-pro" ? 29 : 0) + (state.talentPlan === "talent-pro" ? 7 : 0);
+        var mrrEl = Array.from(document.querySelectorAll("span")).find(function (s) { return s.textContent.trim() === "$2,480"; });
+        if (mrrEl && extraMrr > 0) mrrEl.textContent = "$" + (2480 + extraMrr).toLocaleString();
+      }
+    })();
+  </script>
+
+
+</body></html>
