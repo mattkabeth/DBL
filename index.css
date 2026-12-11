@@ -16,7 +16,9 @@
   --text-muted: #635e55;
   --header-bg: rgba(245, 242, 236, 0.96);
   --border-strong: #bfb5a7;
-  --featured-border: #e8cfc0;
+  --featured-bg: #7dd3fc;
+  --featured-text: #082f49;
+  --featured-border: #0ea5e9;
   --walnut-hover: #472914;
   --on-walnut: #ffffff;
   --focus-ring: rgba(118, 82, 57, 0.08);
@@ -66,7 +68,9 @@ html[data-theme="dark"] {
   --text-muted: #a3aab6;
   --header-bg: rgba(9, 11, 16, 0.96);
   --border-strong: #465264;
-  --featured-border: rgba(214, 106, 0, 0.4);
+  --featured-bg: #075985;
+  --featured-text: #e0f2fe;
+  --featured-border: #38bdf8;
   --walnut-hover: #e0780a;
   --on-walnut: #090b10;
   --focus-ring: rgba(214, 106, 0, 0.55);
@@ -430,8 +434,8 @@ a {
   text-transform: uppercase;
 }
 .chip-featured {
-  color: var(--walnut);
-  background: var(--walnut-tint);
+  color: var(--featured-text);
+  background: var(--featured-bg);
   border-color: var(--featured-border);
 }
 .project-card h3 {
