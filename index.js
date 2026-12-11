@@ -1,3 +1,4 @@
+import darkHeroImage from "./assets/dbl-hero-dark.svg?url";
 import "./src/connection-test.js";
 
 const projects = [
@@ -280,6 +281,33 @@ function applyTheme() {
   document.documentElement.dataset.theme = currentTheme;
   document.querySelector('meta[name="theme-color"]').content =
     currentTheme === "dark" ? "#111215" : "#F5F2EC";
+  const hero = app.querySelector(".hero-image");
+  const darkImage = hero?.querySelector(".hero-material-art-dark");
+  if (hero && darkImage) {
+    if (currentTheme === "light") {
+      hero.dataset.theme = "light";
+    } else {
+      const revealDarkImage = () => {
+        if (hero.isConnected && currentTheme === "dark") {
+          hero.dataset.theme = "dark";
+        }
+      };
+      const reportImageError = () => {
+        console.error("Failed to load dark hero image:", darkImage.currentSrc);
+      };
+
+      if (darkImage.hasAttribute("src") && darkImage.complete) {
+        if (darkImage.naturalWidth > 0) revealDarkImage();
+        else reportImageError();
+      } else {
+        darkImage.onload = revealDarkImage;
+        darkImage.onerror = reportImageError;
+        if (!darkImage.hasAttribute("src")) {
+          darkImage.src = darkHeroImage;
+        }
+      }
+    }
+  }
   updateThemeButton();
 }
 function updateActiveNavigation(hash, route) {

@@ -1,10 +1,11 @@
 # DBL Migration Plan
 
 This plan evolves the current vanilla frontend without replacing its framework
-or introducing a backend by assumption. The current implementation is a static
-prototype; all project, workspace, and account data remains local sample
-content. There is no API, database, authentication/session service, or file
-storage.
+or assuming a production backend. The Vite app includes a Supabase client and a
+startup query against a `connection_test` table, but project, workspace, and
+account data remains local sample content. There is no product API,
+authentication/session service, or file storage. Confirm whether Supabase is
+the intended production backend before building feature persistence on it.
 
 ## Recommended execution order
 
