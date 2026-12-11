@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,7 +18,9 @@
     <link rel="stylesheet" href="index.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <canvas id="pointer-fluid" aria-hidden="true"></canvas>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <template id="app-shell-template">
@@ -34,16 +36,20 @@
               <a class="nav-link" href="#talent">For Talent</a>
               <a class="nav-link" href="#business">For Businesses</a>
               <a class="nav-link" href="#home-how">How It Works</a>
+              <a class="nav-link" href="#accessibility">Accessibility</a>
             </nav>
             <div class="nav-actions">
               <button
-                class="btn btn-icon"
-                id="themeBtn"
-                aria-label="Switch to dark theme"
+                class="btn btn-icon nav-theme-toggle"
+                id="navThemeBtn"
+                type="button"
+                aria-label="Dark mode"
                 aria-pressed="false"
-                title="Switch theme"
+                title="Enable dark mode"
               >
-                <span class="material-symbols-outlined">dark_mode</span>
+                <span class="material-symbols-outlined" aria-hidden="true"
+                  >dark_mode</span
+                >
               </button>
               <a class="btn btn-secondary sign-in" href="#auth">Sign In</a>
               <a class="btn btn-primary get-started" href="#auth"
@@ -63,6 +69,7 @@
               <a href="#marketplace">Explore Projects</a>
               <a href="#talent">For Talent</a>
               <a href="#business">For Businesses</a>
+              <a href="#accessibility">Accessibility</a>
               <a href="#auth">Sign In</a>
             </nav>
           </div>
@@ -83,6 +90,7 @@
               <a href="#talent">For Talent</a>
               <a href="#business">For Businesses</a>
               <a href="#home-how">How It Works</a>
+              <a href="#accessibility">Accessibility</a>
             </nav>
             <span class="eyebrow">© 2026 DBL</span>
           </div>
@@ -570,16 +578,74 @@
             Registration and sign-in aren't connected. Details are not sent or
             stored.
           </p>
+          <div
+            class="social-auth-options"
+            role="group"
+            aria-label="Social sign-in options"
+          >
+            <button
+              class="btn btn-secondary social-auth-button"
+              type="button"
+              aria-label="Continue with Google"
+              data-unavailable-action="Google"
+            >
+              Google
+            </button>
+            <button
+              class="btn btn-secondary social-auth-button"
+              type="button"
+              aria-label="Continue with GitHub"
+              data-unavailable-action="GitHub"
+            >
+              GitHub
+            </button>
+            <button
+              class="btn btn-secondary social-auth-button"
+              type="button"
+              aria-label="Continue with Apple"
+              data-unavailable-action="Apple"
+            >
+              Apple
+            </button>
+          </div>
+          <p class="auth-divider"><span>or continue with email</span></p>
           <form id="authForm">
-            <div class="account-choice">
-              <label
-                ><input type="radio" name="role" value="Talent" checked />Join
-                as Talent</label
-              >
-              <label
-                ><input type="radio" name="role" value="Business" />Join as
-                Business</label
-              >
+            <div
+              class="account-choice"
+              role="radiogroup"
+              aria-label="Account type"
+            >
+              <input
+                class="account-choice-radio"
+                id="accountRoleTalent"
+                type="radio"
+                name="role"
+                value="Talent"
+                checked
+              />
+              <label for="accountRoleTalent">
+                <span>Join as Talent</span>
+                <span
+                  class="material-symbols-outlined account-choice-check"
+                  aria-hidden="true"
+                  >check</span
+                >
+              </label>
+              <input
+                class="account-choice-radio"
+                id="accountRoleBusiness"
+                type="radio"
+                name="role"
+                value="Business"
+              />
+              <label for="accountRoleBusiness">
+                <span>Join as Business</span>
+                <span
+                  class="material-symbols-outlined account-choice-check"
+                  aria-hidden="true"
+                  >check</span
+                >
+              </label>
             </div>
             <div class="form-group">
               <label for="accountName">Full name</label
@@ -678,6 +744,85 @@
           The link may be invalid, or the project may no longer be available.
         </p>
         <a class="btn btn-primary" href="#marketplace">Explore projects</a>
+      </main>
+    </template>
+
+    <template id="accessibility-template">
+      <main class="container accessibility-page">
+        <header class="market-head">
+          <span class="eyebrow">Preferences</span>
+          <h1>Accessibility</h1>
+          <p>Adjust display settings to make content easier to distinguish.</p>
+        </header>
+        <section class="accessibility-setting panel">
+          <div class="accessibility-setting-copy">
+            <h2>Contrast mode</h2>
+            <p>
+              Use a darker color scheme with light text. This setting is saved
+              on this device.
+            </p>
+          </div>
+          <button
+            class="btn btn-secondary accessibility-control contrast-mode-toggle"
+            id="contrastModeBtn"
+            type="button"
+            aria-label="Contrast mode"
+            aria-pressed="false"
+            title="Enable contrast mode"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true"
+              >contrast</span
+            >
+            <span>Contrast mode</span>
+            <span class="contrast-mode-state" data-contrast-state>Off</span>
+          </button>
+        </section>
+        <section class="accessibility-setting panel">
+          <div class="accessibility-setting-copy">
+            <h2>Dark mode</h2>
+            <p>
+              Use an obsidian-black palette with white text and walnut accents.
+              This setting is saved on this device.
+            </p>
+          </div>
+          <button
+            class="btn btn-secondary accessibility-control dark-mode-toggle"
+            id="darkModeBtn"
+            type="button"
+            aria-label="Dark mode"
+            aria-pressed="false"
+            title="Enable dark mode"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true"
+              >dark_mode</span
+            >
+            <span>Dark mode</span>
+            <span class="contrast-mode-state" data-dark-mode-state>Off</span>
+          </button>
+        </section>
+        <section class="accessibility-setting panel">
+          <div class="accessibility-setting-copy">
+            <h2 id="text-size-heading">Text size</h2>
+            <p id="text-size-description">
+              Choose a comfortable reading size. This setting is saved on this
+              device and applies across the site.
+            </p>
+          </div>
+          <div class="accessibility-control text-size-select-wrap">
+            <select
+              class="field text-size-select"
+              id="textSize"
+              name="textSize"
+              aria-labelledby="text-size-heading"
+              aria-describedby="text-size-description"
+            >
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+              <option value="extra-large">Extra large</option>
+            </select>
+            <span class="text-size-select-arrow" aria-hidden="true">↴</span>
+          </div>
+        </section>
       </main>
     </template>
 

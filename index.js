@@ -108,7 +108,11 @@ const projects = [
 
 let app;
 let activeRoute = null;
+let resetPointerFluidLayer = () => {};
+const appearanceModes = new Set(["light", "contrast", "dark"]);
 let currentTheme = "light";
+const textSizeLevels = new Set(["medium", "large", "extra-large"]);
+let currentTextSize = "medium";
 let initializationStarted = false;
 let searchPlaceholderContext;
 let modalReturnFocus = null;
@@ -250,7 +254,11 @@ function routeFor(hash) {
       ? hash
       : "#not-found";
   }
-  if (["#marketplace", "#talent", "#business", "#auth"].includes(hash)) {
+  if (
+    ["#marketplace", "#talent", "#business", "#auth", "#accessibility"].includes(
+      hash,
+    )
+  ) {
     return hash;
   }
   return "#not-found";
@@ -261,26 +269,53 @@ function templateForRoute(route) {
   if (route === "#talent") return "talent-template";
   if (route === "#business") return "business-template";
   if (route === "#auth") return "auth-template";
+  if (route === "#accessibility") return "accessibility-template";
   if (route === "#home") return "home-template";
   return "not-found-template";
 }
 function scrollToTop(behavior = "smooth") {
   window.scrollTo({ top: 0, behavior });
 }
-function updateThemeButton() {
-  const theme = app.querySelector("#themeBtn");
-  if (!theme) return;
-  const nextTheme = currentTheme === "dark" ? "light" : "dark";
-  theme.setAttribute("aria-label", `Switch to ${nextTheme} theme`);
-  theme.setAttribute("aria-pressed", currentTheme === "dark");
-  theme.title = `Switch to ${nextTheme} theme`;
-  theme.querySelector(".material-symbols-outlined").textContent =
-    currentTheme === "dark" ? "light_mode" : "dark_mode";
+function updateAppearanceButtons() {
+  const contrastButton = app.querySelector("#contrastModeBtn");
+  if (contrastButton) {
+    const enabled = currentTheme === "contrast";
+    contrastButton.setAttribute("aria-pressed", enabled);
+    contrastButton.title = enabled
+      ? "Disable contrast mode"
+      : "Enable contrast mode";
+    contrastButton.querySelector("[data-contrast-state]").textContent =
+      enabled ? "On" : "Off";
+  }
+  const navThemeButton = app.querySelector("#navThemeBtn");
+  if (navThemeButton) {
+    const enabled = currentTheme === "dark";
+    navThemeButton.setAttribute("aria-pressed", enabled);
+    navThemeButton.title = enabled ? "Disable dark mode" : "Enable dark mode";
+  }
+  const darkButton = app.querySelector("#darkModeBtn");
+  if (darkButton) {
+    const enabled = currentTheme === "dark";
+    darkButton.setAttribute("aria-pressed", enabled);
+    darkButton.title = enabled ? "Disable dark mode" : "Enable dark mode";
+    darkButton.querySelector("[data-dark-mode-state]").textContent = enabled
+      ? "On"
+      : "Off";
+  }
+}
+function applyTextSize() {
+  document.documentElement.dataset.textSize = currentTextSize;
+  const textSize = app.querySelector('select[name="textSize"]');
+  if (textSize) textSize.value = currentTextSize;
 }
 function applyTheme() {
   document.documentElement.dataset.theme = currentTheme;
   document.querySelector('meta[name="theme-color"]').content =
-    currentTheme === "dark" ? "#111215" : "#F5F2EC";
+    currentTheme === "light"
+      ? "#F5F2EC"
+      : currentTheme === "contrast"
+        ? "#111215"
+        : "#050505";
   const hero = app.querySelector(".hero-image");
   const darkImage = hero?.querySelector(".hero-material-art-dark");
   if (hero && darkImage) {
@@ -288,7 +323,7 @@ function applyTheme() {
       hero.dataset.theme = "light";
     } else {
       const revealDarkImage = () => {
-        if (hero.isConnected && currentTheme === "dark") {
+        if (hero.isConnected && currentTheme !== "light") {
           hero.dataset.theme = "dark";
         }
       };
@@ -308,7 +343,7 @@ function applyTheme() {
       }
     }
   }
-  updateThemeButton();
+  updateAppearanceButtons();
 }
 function updateActiveNavigation(hash, route) {
   const activeHref =
@@ -330,16 +365,19 @@ function render(scrollTarget = null) {
   const hash = location.hash || "#home";
   const route = routeFor(hash);
   const shell = cloneTemplate("app-shell-template");
+  resetPointerFluidLayer();
+  const pointerFluid = app.querySelector("#pointer-fluid");
+  const shellElement = shell.querySelector(".shell");
   shell
     .querySelector("[data-route-content]")
     .replaceWith(cloneTemplate(templateForRoute(route)));
   activeRoute = route;
-  app.classList.remove("page-enter");
-  app.replaceChildren(shell);
-  void app.offsetWidth;
-  app.classList.add("page-enter");
+  app.replaceChildren(pointerFluid, shell);
+  void shellElement.offsetWidth;
+  shellElement.classList.add("page-enter");
   updateActiveNavigation(hash, route);
   applyTheme();
+  applyTextSize();
   initializeActiveRoute(route);
   scrollToTop("instant");
   if (scrollTarget) {
@@ -661,10 +699,14 @@ function handleDocumentClick(event) {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
 
-  const theme = target.closest("#themeBtn");
-  if (theme) {
-    currentTheme = currentTheme === "dark" ? "light" : "dark";
-    localStorage.setItem("dbl-theme", currentTheme);
+  const appearanceButton = target.closest(
+    "#contrastModeBtn, #darkModeBtn, #navThemeBtn",
+  );
+  if (appearanceButton) {
+    const selectedMode =
+      appearanceButton.id === "contrastModeBtn" ? "contrast" : "dark";
+    currentTheme = currentTheme === selectedMode ? "light" : selectedMode;
+    localStorage.setItem("dbl-appearance", currentTheme);
     applyTheme();
     return;
   }
@@ -684,8 +726,11 @@ function handleDocumentClick(event) {
   const unavailableAction = target.closest("[data-unavailable-action]");
   if (unavailableAction) {
     event.preventDefault();
+    const provider = unavailableAction.dataset.unavailableAction;
     toast(
-      "Sign-in isn't available in this prototype. No account was accessed.",
+      provider === "sign-in"
+        ? "Sign-in isn't available in this prototype. No account was accessed."
+        : `${provider} sign-in isn't connected in this prototype. No account was accessed.`,
     );
     return;
   }
@@ -741,14 +786,231 @@ function handleDocumentClick(event) {
   }
   render(hash === "#home-how" ? "home-how" : null);
 }
+function handleDocumentChange(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement) || target.name !== "textSize") {
+    return;
+  }
+  if (!textSizeLevels.has(target.value)) {
+    throw new Error(`Unsupported text size: ${target.value}`);
+  }
+  currentTextSize = target.value;
+  localStorage.setItem("dbl-text-size", currentTextSize);
+  applyTextSize();
+}
+function initializePointerFluid() {
+  const canvas = document.querySelector("#pointer-fluid");
+  if (
+    !window.matchMedia("(hover: hover) and (pointer: fine)").matches ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return;
+  }
+
+  const context = canvas.getContext("2d", { alpha: true });
+  if (!context) {
+    console.error("Could not initialize the pointer fluid canvas.");
+    return;
+  }
+
+  const cardSurfaceSelector = [
+    ".project-card",
+    ".cta-layout",
+    ".deliverable",
+    ".apply-card",
+    ".info-card",
+    ".panel",
+    ".milestone",
+    ".auth-card",
+    ".empty",
+    ".filter-group",
+    ".account-choice label",
+  ].join(",");
+  const particles = [];
+  let lastPoint = null;
+  let pixelRatio = 1;
+  let frameId = 0;
+  let lastFrameTime = 0;
+
+  const resizeCanvas = () => {
+    const bounds = canvas.getBoundingClientRect();
+    const nextPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const width = Math.max(1, Math.round(bounds.width * nextPixelRatio));
+    const height = Math.max(1, Math.round(bounds.height * nextPixelRatio));
+    if (
+      canvas.width === width &&
+      canvas.height === height &&
+      pixelRatio === nextPixelRatio
+    ) {
+      return;
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    pixelRatio = nextPixelRatio;
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    particles.length = 0;
+    lastPoint = null;
+  };
+  const drawParticles = (time) => {
+    frameId = 0;
+    const delta = lastFrameTime
+      ? Math.min(time - lastFrameTime, 32)
+      : 16;
+    lastFrameTime = time;
+    context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
+
+    for (let index = particles.length - 1; index >= 0; index -= 1) {
+      const particle = particles[index];
+      particle.age += delta;
+      if (particle.age >= particle.life) {
+        particles.splice(index, 1);
+        continue;
+      }
+
+      const progress = particle.age / particle.life;
+      const seconds = delta / 1000;
+      particle.phase += particle.spin * seconds;
+      particle.x +=
+        (particle.velocityX + Math.sin(particle.phase) * 18) * seconds;
+      particle.y +=
+        (particle.velocityY + Math.cos(particle.phase) * 18) * seconds;
+      const radius = particle.radius * (0.9 + Math.sin(particle.phase) * 0.1);
+      const gradient = context.createRadialGradient(
+        particle.x,
+        particle.y,
+        0,
+        particle.x,
+        particle.y,
+        radius,
+      );
+      gradient.addColorStop(0, particle.color);
+      gradient.addColorStop(0.62, particle.color);
+      gradient.addColorStop(0.84, particle.color);
+      gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+      context.globalAlpha = particle.opacity * (1 - progress) ** 1.2;
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.ellipse(
+        particle.x,
+        particle.y,
+        radius * 1.55,
+        radius * (0.42 + Math.sin(particle.phase) * 0.05),
+        particle.phase,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    }
+
+    context.globalAlpha = 1;
+    if (particles.length) {
+      frameId = window.requestAnimationFrame(drawParticles);
+    } else {
+      lastFrameTime = 0;
+    }
+  };
+  const startDrawing = () => {
+    if (!frameId) frameId = window.requestAnimationFrame(drawParticles);
+  };
+  const addTrail = (point, previous, color) => {
+    const deltaX = previous ? point.x - previous.x : 0;
+    const deltaY = previous ? point.y - previous.y : 0;
+    const distance = Math.hypot(deltaX, deltaY);
+    const segments = Math.min(8, Math.max(1, Math.ceil(distance / 12)));
+    const directionX = distance ? deltaX / distance : 0;
+    const directionY = distance ? deltaY / distance : 0;
+    const perpendicularX = -directionY;
+    const perpendicularY = directionX;
+    const direction = Math.atan2(directionY, directionX);
+
+    for (let segment = 0; segment < segments; segment += 1) {
+      const progress = (segment + 1) / segments;
+      const x = previous ? previous.x + deltaX * progress : point.x;
+      const y = previous ? previous.y + deltaY * progress : point.y;
+      for (let strand = 0; strand < 3; strand += 1) {
+        const strandOffset = strand - 1;
+        const spread = strandOffset * 7 + (Math.random() - 0.5) * 3;
+        particles.push({
+          x: x + perpendicularX * spread,
+          y: y + perpendicularY * spread,
+          velocityX:
+            directionX * (8 + Math.random() * 10) +
+            perpendicularX * (Math.random() - 0.5) * 10,
+          velocityY:
+            directionY * (8 + Math.random() * 10) +
+            perpendicularY * (Math.random() - 0.5) * 10,
+          radius: 20 + Math.random() * 14,
+          life: 680 + Math.random() * 220,
+          age: 0,
+          phase: direction + strandOffset * 0.8 + (Math.random() - 0.5) * 0.15,
+          spin: strandOffset * 3 + (Math.random() - 0.5) * 0.75,
+          opacity: 0.0015 + Math.random() * 0.0015,
+          color,
+        });
+      }
+    }
+    if (particles.length > 180) particles.splice(0, particles.length - 180);
+  };
+
+  resetPointerFluidLayer = () => {
+    particles.length = 0;
+    lastPoint = null;
+    context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
+  };
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType === "touch") return;
+      const target = event.target instanceof Element ? event.target : null;
+      const surface = target?.closest(cardSurfaceSelector);
+      if (surface && app.contains(surface)) {
+        particles.length = 0;
+        lastPoint = null;
+        context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
+        return;
+      }
+
+      const point = {
+        x: event.clientX,
+        y: event.clientY,
+      };
+      const color = getComputedStyle(document.documentElement)
+        .getPropertyValue("--pointer-fluid-color")
+        .trim();
+      addTrail(point, lastPoint, color);
+      lastPoint = point;
+      startDrawing();
+    },
+    { passive: true },
+  );
+  document.addEventListener("pointerleave", () => {
+    lastPoint = null;
+  });
+  window.addEventListener("blur", () => {
+    lastPoint = null;
+  });
+}
 function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
-  currentTheme =
-    localStorage.getItem("dbl-theme") === "dark" ? "dark" : "light";
+  initializePointerFluid();
+  const savedAppearance = localStorage.getItem("dbl-appearance");
+  currentTheme = appearanceModes.has(savedAppearance)
+    ? savedAppearance
+    : localStorage.getItem("dbl-theme") === "dark"
+      ? "contrast"
+      : "light";
+  const savedTextSize = localStorage.getItem("dbl-text-size");
+  currentTextSize = textSizeLevels.has(savedTextSize)
+    ? savedTextSize
+    : "medium";
   applyTheme();
   document.addEventListener("click", handleDocumentClick);
+  document.addEventListener("change", handleDocumentChange);
   document.addEventListener("keydown", handleDocumentKeydown);
   window.addEventListener("hashchange", syncLocation);
   window.addEventListener("popstate", syncLocation);
