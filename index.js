@@ -1,110 +1,10 @@
-import darkHeroImage from "./assets/dbl-hero-dark.svg?url";
-import "./src/connection-test.js";
+import { supabase } from "./src/supabase.js";
 
-const projects = [
-  {
-    id: "ecommerce-refresh",
-    title: "E-Commerce Website Refresh",
-    business: "Lorem Studio",
-    verified: true,
-    type: "Hybrid",
-    pay: "$2,400",
-    hours: "24–32 hrs",
-    difficulty: "Intermediate",
-    category: "UI/UX Design",
-    participation: "Team",
-    positions: 2,
-    skills: ["Figma", "User Flows", "E-Commerce UX"],
-    featured: true,
-    status: "Open",
-    createdAt: "2026-10-20T12:00:00Z",
-  },
-  {
-    id: "brand-system",
-    title: "Brand System for a Local Bakery",
-    business: "North & Grain",
-    verified: true,
-    type: "Paid",
-    pay: "$1,800",
-    hours: "18–24 hrs",
-    difficulty: "Intermediate",
-    category: "Branding",
-    participation: "Individual",
-    positions: 1,
-    skills: ["Brand Strategy", "Typography", "Adobe CC"],
-    featured: true,
-    status: "Open",
-    createdAt: "2026-11-14T12:00:00Z",
-  },
-  {
-    id: "analytics-dashboard",
-    title: "Analytics Dashboard Prototype",
-    business: "Fieldwork Labs",
-    verified: true,
-    type: "Experience",
-    pay: "Experience",
-    hours: "20–30 hrs",
-    difficulty: "Advanced",
-    category: "UI/UX Design",
-    participation: "Team",
-    positions: 3,
-    skills: ["React", "Data Viz", "Prototyping"],
-    featured: false,
-    status: "Open",
-    createdAt: "2026-09-10T12:00:00Z",
-  },
-  {
-    id: "launch-copy",
-    title: "Product Launch Copy Pack",
-    business: "Sonder Goods",
-    verified: false,
-    type: "Paid",
-    pay: "$900",
-    hours: "10–14 hrs",
-    difficulty: "Beginner",
-    category: "Writing",
-    participation: "Individual",
-    positions: 2,
-    skills: ["Copywriting", "SEO", "Brand Voice"],
-    featured: false,
-    status: "Open",
-    createdAt: "2026-12-02T12:00:00Z",
-  },
-  {
-    id: "operations-dashboard",
-    title: "Operations Workflow Redesign",
-    business: "Common Assembly",
-    verified: true,
-    type: "Paid",
-    pay: "$3,200",
-    hours: "30–40 hrs",
-    difficulty: "Advanced",
-    category: "Software Engineering",
-    participation: "Team",
-    positions: 1,
-    skills: ["Notion", "Automation", "JavaScript"],
-    featured: false,
-    status: "Open",
-    createdAt: "2026-11-22T12:00:00Z",
-  },
-  {
-    id: "community-campaign",
-    title: "Community Launch Campaign",
-    business: "Greenline Partners",
-    verified: true,
-    type: "Hybrid",
-    pay: "$750 + credit",
-    hours: "12–18 hrs",
-    difficulty: "Beginner",
-    category: "Digital Marketing",
-    participation: "Individual",
-    positions: 3,
-    skills: ["Social", "Content", "Analytics"],
-    featured: true,
-    status: "Open",
-    createdAt: "2026-12-08T12:00:00Z",
-  },
-];
+import darkHeroImage from "./assets/dbl-hero-dark.svg?url";
+
+let projects = [];
+let projectsLoadError = null;
+
 
 let app;
 let activeRoute = null;
@@ -124,6 +24,102 @@ let state = {
   difficulties: [],
   positions: [],
 };
+
+function titleCase(value) {
+  if (!value) return "Not specified";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function formatEstimatedHours(value) {
+  if (value === null || value === undefined || value === "") {
+    return "Not specified";
+  }
+  const hours = Number(value);
+  if (!Number.isFinite(hours)) return "Not specified";
+  return `${Number(hours.toFixed(2))} hrs`;
+}
+
+function mapProjectRecord(row) {
+  const compensationType = row.compensation_type;
+  const compensationLabels = {
+    experience: "Experience",
+    paid: "Paid",
+    hybrid: "Hybrid",
+  };
+  const business = Array.isArray(row.business)
+    ? row.business[0]
+    : row.business;
+  const compensationDetails =
+    typeof row.compensation_details === "string"
+      ? row.compensation_details.trim()
+      : "";
+
+  return {
+    id: row.id,
+    title: row.title,
+    business: business?.name || "Business",
+    // The current schema has no business-verification field, so do not imply verification.
+    verified: false,
+    type: compensationLabels[compensationType] || titleCase(compensationType),
+    pay:
+      compensationType === "experience"
+        ? "Experience"
+        : compensationDetails || "Not specified",
+    hours: formatEstimatedHours(row.estimated_hours),
+    difficulty: titleCase(row.difficulty),
+    category: row.category || "Other",
+    participation: titleCase(row.opportunity_type),
+    positions: row.max_contributors ?? 1,
+    skills: Array.isArray(row.skills) ? row.skills : [],
+    featured: Boolean(row.featured),
+    status: row.status === "published" ? "Open" : titleCase(row.status),
+    createdAt: row.created_at,
+  };
+}
+
+async function loadProjects() {
+  projectsLoadError = null;
+
+  const { data, error } = await supabase
+    .from("projects")
+    .select(`
+      id,
+      title,
+      category,
+      opportunity_type,
+      compensation_type,
+      compensation_details,
+      skills,
+      difficulty,
+      estimated_hours,
+      max_contributors,
+      featured,
+      status,
+      created_at,
+      business:businesses!projects_business_id_fkey(name)
+    `)
+    .eq("status", "published")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    projects = [];
+    projectsLoadError = error;
+    console.error("Unable to load published DBL projects:", error);
+    return;
+  }
+
+  projects = (data ?? []).map(mapProjectRecord);
+  console.info(`Loaded ${projects.length} published DBL project(s).`);
+}
+
+function makeProjectStatusMessage(message) {
+  const element = document.createElement("p");
+  element.className = "empty project-data-message";
+  element.setAttribute("role", "status");
+  element.style.gridColumn = "1 / -1";
+  element.textContent = message;
+  return element;
+}
 
 function syncSearchPlaceholder() {
   const search = document.querySelector("#searchInput");
@@ -180,11 +176,20 @@ function makeProjectCard(project) {
 }
 function populateHome() {
   const featured = document.querySelector("[data-featured-projects]");
+  const featuredProjects = projects
+    .filter((project) => project.featured)
+    .slice(0, 3);
+
   featured.replaceChildren(
-    ...projects
-      .filter((project) => project.featured)
-      .slice(0, 3)
-      .map(makeProjectCard),
+    ...(featuredProjects.length
+      ? featuredProjects.map(makeProjectCard)
+      : [
+          makeProjectStatusMessage(
+            projectsLoadError
+              ? "Projects couldn't be loaded. Please refresh and try again."
+              : "No featured projects yet. Check back soon.",
+          ),
+        ]),
   );
 }
 function populateMarketplace() {
@@ -529,10 +534,17 @@ function initializeMarketplaceRoute() {
     const grid = document.querySelector("#marketGrid");
     document.querySelector("#resultCount").textContent =
       `${items.length} project${items.length === 1 ? "" : "s"}`;
+    const emptyState =
+      projects.length === 0
+        ? makeProjectStatusMessage(
+            projectsLoadError
+              ? "Projects couldn't be loaded. Please refresh and try again."
+              : "No published projects yet. Check back soon.",
+          )
+        : cloneTemplate("empty-projects-template");
+
     grid.replaceChildren(
-      ...(items.length
-        ? items.map(makeProjectCard)
-        : [cloneTemplate("empty-projects-template")]),
+      ...(items.length ? items.map(makeProjectCard) : [emptyState]),
     );
   };
   search.oninput = renderGrid;
@@ -993,7 +1005,7 @@ function initializePointerFluid() {
     lastPoint = null;
   });
 }
-function initializeApplication() {
+async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
@@ -1015,6 +1027,7 @@ function initializeApplication() {
   window.addEventListener("hashchange", syncLocation);
   window.addEventListener("popstate", syncLocation);
   window.addEventListener("resize", syncSearchPlaceholder);
+  await loadProjects();
   render(location.hash === "#home-how" ? "home-how" : null);
 }
 function initializeWhenDomReady() {
