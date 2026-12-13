@@ -796,7 +796,7 @@ a {
 .market-layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto;
   grid-template-areas:
     ". results"
     "filters projects";
@@ -1289,7 +1289,7 @@ a {
   }
   .market-layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       "filters"
       "results"
