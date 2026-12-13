@@ -6,8 +6,9 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "vite build --base=/DBL/",
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,75 @@
+name: DBBLE private attachment E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dbble-private-attachment-e2e
+  cancel-in-progress: false
+
+jobs:
+  private-attachment-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      E2E_BASE_URL: http://127.0.0.1:4173/DBL/
+      E2E_COLLABORATION_ID: ${{ vars.E2E_COLLABORATION_ID }}
+      E2E_DELIVERABLE_ID: ${{ vars.E2E_DELIVERABLE_ID }}
+      E2E_TALENT_EMAIL: ${{ secrets.E2E_TALENT_EMAIL }}
+      E2E_TALENT_PASSWORD: ${{ secrets.E2E_TALENT_PASSWORD }}
+      E2E_REVIEWER_EMAIL: ${{ secrets.E2E_REVIEWER_EMAIL }}
+      E2E_REVIEWER_PASSWORD: ${{ secrets.E2E_REVIEWER_PASSWORD }}
+      E2E_OUTSIDER_EMAIL: ${{ secrets.E2E_OUTSIDER_EMAIL }}
+      E2E_OUTSIDER_PASSWORD: ${{ secrets.E2E_OUTSIDER_PASSWORD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify E2E configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_URL SUPABASE_ANON_KEY E2E_COLLABORATION_ID E2E_DELIVERABLE_ID E2E_TALENT_EMAIL E2E_TALENT_PASSWORD E2E_REVIEWER_EMAIL E2E_REVIEWER_PASSWORD E2E_OUTSIDER_EMAIL E2E_OUTSIDER_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret or variable: ${name}"
+              exit 1
+            fi
+          done
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Install pinned Playwright runner
+        run: npm install --no-save --package-lock=false @playwright/test@1.66.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build DBBLE
+        run: npm run build
+
+      - name: Run authenticated private attachment tests
+        run: npm run test:e2e
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbble-private-attachment-e2e-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
