@@ -1412,11 +1412,11 @@ function renderTalentWorkspaceTab(tabName, content) {
         appendCollaborationLink(row, collaboration.id);
         return row;
       }),
-      "You don't have any active collaborations yet.",
+      "You don't have a collaboration yet. When a business accepts your application, the shared project space will appear here.",
     );
     setWorkspaceSummary(
       content,
-      active.length + " active collaboration" + (active.length === 1 ? "" : "s") + " are connected to your account.",
+      active.length + " active collaboration" + (active.length === 1 ? "" : "s") + ". Open one to check milestones, deliverables, and submission status.",
     );
     return;
   }
@@ -1455,11 +1455,11 @@ function renderTalentWorkspaceTab(tabName, content) {
         }
         return row;
       }),
-      "You haven't submitted any project applications yet.",
+      "You haven't applied to a project yet. Browse the marketplace and open a project to see its requirements before applying.",
     );
     setWorkspaceSummary(
       content,
-      applications.length + " application" + (applications.length === 1 ? "" : "s") + " on your account.",
+      applications.length + " application" + (applications.length === 1 ? "" : "s") + " on your account. Pending applications are awaiting a response; reviewing applications are being considered.",
     );
     return;
   }
@@ -1485,7 +1485,7 @@ function renderTalentWorkspaceTab(tabName, content) {
           "Completed",
         );
       }),
-      "Completed collaborations will appear here after a project is closed out.",
+      "Completed projects will appear here after a collaboration is closed out.",
     );
     setWorkspaceSummary(
       content,
@@ -1677,7 +1677,7 @@ function makeBusinessApplicationCard(application, project, applicant, canReview)
       const reviewButton = document.createElement("button");
       reviewButton.type = "button";
       reviewButton.className = "btn btn-secondary";
-      reviewButton.textContent = "Mark reviewing";
+      reviewButton.textContent = "Mark as reviewing";
       reviewButton.onclick = () =>
         void handleBusinessApplicationDecision(application, "reviewing", card);
       actions.append(reviewButton);
@@ -1686,7 +1686,7 @@ function makeBusinessApplicationCard(application, project, applicant, canReview)
     const rejectButton = document.createElement("button");
     rejectButton.type = "button";
     rejectButton.className = "btn btn-secondary";
-    rejectButton.textContent = "Reject";
+    rejectButton.textContent = "Reject application";
     rejectButton.onclick = () =>
       void handleBusinessApplicationDecision(application, "rejected", card);
     actions.append(rejectButton);
@@ -1695,7 +1695,7 @@ function makeBusinessApplicationCard(application, project, applicant, canReview)
       const acceptButton = document.createElement("button");
       acceptButton.type = "button";
       acceptButton.className = "btn btn-primary";
-      acceptButton.textContent = "Accept";
+      acceptButton.textContent = "Accept & start collaboration";
       acceptButton.onclick = () =>
         void handleBusinessApplicationDecision(application, "accepted", card);
       actions.append(acceptButton);
@@ -1706,11 +1706,17 @@ function makeBusinessApplicationCard(application, project, applicant, canReview)
       actions.append(closedNote);
     }
 
+    const actionHint = document.createElement("p");
+    actionHint.className = "application-action-hint";
+    actionHint.textContent = projectCanAccept
+      ? "Accepting creates a shared collaboration workspace for you and this talent."
+      : "This project is closed, so you can no longer accept another collaborator.";
+    actions.prepend(actionHint);
     card.append(actions);
   } else if (!canReview && ["pending", "reviewing"].includes(application.status)) {
     const readOnly = document.createElement("p");
     readOnly.className = "prototype-note";
-    readOnly.textContent = "Your business membership is read-only for application decisions.";
+    readOnly.textContent = "You can view applicants, but only a business owner, admin, project manager, or reviewer can make application decisions.";
     card.append(readOnly);
   } else {
     const reviewed = document.createElement("p");
@@ -1730,9 +1736,9 @@ async function handleBusinessApplicationDecision(application, decision, card) {
   buttons.forEach((button) => {
     button.disabled = true;
     if (
-      (decision === "accepted" && button.textContent === "Accept") ||
-      (decision === "rejected" && button.textContent === "Reject") ||
-      (decision === "reviewing" && button.textContent === "Mark reviewing")
+      (decision === "accepted" && button.textContent === "Accept & start collaboration") ||
+      (decision === "rejected" && button.textContent === "Reject application") ||
+      (decision === "reviewing" && button.textContent === "Mark as reviewing")
     ) {
       button.textContent = "Saving…";
     }
@@ -1796,10 +1802,10 @@ async function handleBusinessApplicationDecision(application, decision, card) {
       if (button.textContent === "Saving…") {
         button.textContent =
           decision === "accepted"
-            ? "Accept"
+            ? "Accept & start collaboration"
             : decision === "rejected"
-              ? "Reject"
-              : "Mark reviewing";
+              ? "Reject application"
+              : "Mark as reviewing";
       }
     });
   }
@@ -1841,7 +1847,7 @@ function renderBusinessWorkspaceTab(tabName, content) {
           project.status,
         );
       }),
-      "This business doesn't have any projects yet. Use the preview button to review the project form; publishing is not enabled here yet.",
+      "You haven't posted a project yet. Choose Post a project to create your first opportunity and invite talent to apply.",
     );
     setWorkspaceSummary(
       content,
@@ -1921,7 +1927,7 @@ function renderBusinessWorkspaceTab(tabName, content) {
     );
     setWorkspaceSummary(
       content,
-      "This view shows your own membership and role. A shared team directory and invitations are not enabled yet.",
+      "Your current business role is " + titleCase(membership?.role || "not assigned") + ". Inviting and managing other team members isn't available yet.",
     );
   }
 }
@@ -2714,10 +2720,14 @@ function initializeTalentRoute() {
   const content = document.querySelector("#workspaceContent");
   const name = document.querySelector("#talentWorkspaceName");
   const summary = document.querySelector("#talentWorkspaceBio");
-  if (name) name.textContent = currentProfile?.display_name || "Talent workspace";
+  if (name) {
+    name.textContent = currentProfile?.display_name
+      ? `Welcome back, ${currentProfile.display_name}`
+      : "Your talent workspace";
+  }
   if (summary) {
     summary.textContent =
-      currentProfile?.bio || "Your DBBLE profile and project activity.";
+      "Track your applications, current collaborations, and completed work in one place.";
   }
 
   const tabs = [...document.querySelectorAll("[data-workspace-tab]")];
@@ -2766,12 +2776,10 @@ function initializeBusinessRoute() {
   const content = document.querySelector("#businessWorkspaceContent");
   const heading = document.querySelector("#businessWorkspaceName");
   const summary = document.querySelector("#businessWorkspaceDescription");
-  if (heading) heading.textContent = currentBusiness?.name || "Business workspace";
+  if (heading) heading.textContent = currentBusiness?.name || "Your business";
   if (summary) {
     summary.textContent =
-      currentBusiness?.description ||
-      currentBusiness?.website_url ||
-      "Manage projects, applicants, and business details.";
+      "Post projects, review talent applications, and manage active collaborations.";
   }
 
   const tabs = [...document.querySelectorAll("[data-business-tab]")];
@@ -2881,6 +2889,18 @@ function setAuthNotice(message, kind = "info") {
   notice.dataset.state = kind;
   notice.hidden = false;
 }
+function friendlyAuthErrorMessage(error, fallback = "We couldn't complete that request. Please try again.") {
+  const code = String(error?.code || error?.error_code || "").toLowerCase();
+  const message = String(error?.message || "").toLowerCase();
+  if (code === "over_email_send_rate_limit" || message.includes("email rate limit exceeded")) {
+    return "DBBLE has reached its shared email-sending limit. Confirmation and password-reset emails are temporarily unavailable for everyone, regardless of location. Please don't keep retrying; DBBLE needs a dedicated email provider to restore reliable signups.";
+  }
+  if (code === "over_request_rate_limit") {
+    return "Too many sign-in or signup requests were made in a short period. Wait a few minutes before trying again.";
+  }
+  return error?.message || fallback;
+}
+
 async function loadCurrentBusiness(user = currentUser) {
   currentBusiness = null;
   if (!user?.id || currentProfile?.account_type !== "Business") return null;
@@ -3132,7 +3152,7 @@ function initializeAuthRoute() {
       } catch (error) {
         console.error("DBBLE password reset request failed:", error);
         setAuthNotice(
-          error?.message || "We couldn't send a reset link. Please try again.",
+          friendlyAuthErrorMessage(error, "We couldn't send a reset link. Please try again."),
           "error",
         );
       } finally {
@@ -3208,7 +3228,7 @@ function initializeAuthRoute() {
     } catch (error) {
       console.error("DBBLE authentication failed:", error);
       setAuthNotice(
-        error?.message || "We couldn't complete that request. Please try again.",
+        friendlyAuthErrorMessage(error),
         "error",
       );
     } finally {

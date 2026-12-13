@@ -475,13 +475,18 @@
 
     <template id="talent-template">
       <main>
-        <section class="workspace-head">
+        <section class="workspace-head workspace-head-dashboard">
           <div class="container">
-            <span class="eyebrow">Talent Workspace</span>
-            <h1 id="talentWorkspaceName">Talent workspace</h1>
-            <p class="business" id="talentWorkspaceBio">
-              Your DBBLE profile and project activity.
-            </p>
+            <div class="workspace-heading-row">
+              <div class="workspace-heading-copy">
+                <span class="eyebrow">Talent workspace</span>
+                <h1 id="talentWorkspaceName">Your work, in one place</h1>
+                <p class="business" id="talentWorkspaceBio">
+                  Track your applications, current collaborations, and completed work.
+                </p>
+              </div>
+              <span class="workspace-role-chip">Talent</span>
+            </div>
             <div
               class="workspace-tabs"
               role="tablist"
@@ -495,7 +500,7 @@
                 aria-controls="workspaceContent"
                 data-workspace-tab="active"
               >
-                Active Projects
+                My collaborations
               </button>
               <button
                 class="tab"
@@ -515,7 +520,7 @@
                 aria-controls="workspaceContent"
                 data-workspace-tab="completed"
               >
-                Completed & Feedback
+                Completed work
               </button>
               <button
                 class="tab"
@@ -525,7 +530,7 @@
                 aria-controls="workspaceContent"
                 data-workspace-tab="profile"
               >
-                Profile & Skills
+                Profile &amp; skills
               </button>
             </div>
           </div>
@@ -541,13 +546,18 @@
 
     <template id="business-template">
       <main>
-        <section class="workspace-head">
+        <section class="workspace-head workspace-head-dashboard">
           <div class="container">
-            <span class="eyebrow">Business Workspace</span>
-            <h1 id="businessWorkspaceName">Business workspace</h1>
-            <p class="business" id="businessWorkspaceDescription">
-              Manage projects, applicants, and business details.
-            </p>
+            <div class="workspace-heading-row">
+              <div class="workspace-heading-copy">
+                <span class="eyebrow">Business workspace</span>
+                <h1 id="businessWorkspaceName">Your business</h1>
+                <p class="business" id="businessWorkspaceDescription">
+                  Post projects, review talent applications, and manage active collaborations.
+                </p>
+              </div>
+              <span class="workspace-role-chip">Business</span>
+            </div>
             <div
               class="workspace-tabs"
               role="tablist"
@@ -591,7 +601,7 @@
                 aria-controls="businessWorkspaceContent"
                 data-business-tab="team"
               >
-                Team
+                My access
               </button>
             </div>
           </div>
@@ -985,37 +995,37 @@
 
     <template id="workspace-active-template">
       <div class="panel">
-        <span class="eyebrow">Your work</span>
-        <h2>Active collaborations</h2>
+        <span class="eyebrow">Current work</span>
+        <h2>Your collaborations</h2>
         <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Workspace overview</span>
-        <p class="prototype-note" data-workspace-summary>Loading your collaboration activity…</p>
+        <span class="eyebrow">Next step</span>
+        <p class="prototype-note" data-workspace-summary>Open a collaboration to review milestones, deliverables, and submit your work.</p>
       </aside>
     </template>
 
     <template id="workspace-applications-template">
       <div class="panel">
-        <span class="eyebrow">Your applications</span>
-        <h2>Application history</h2>
+        <span class="eyebrow">Applications you’ve sent</span>
+        <h2>Track your applications</h2>
         <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Status</span>
-        <p class="prototype-note" data-workspace-summary>Loading your application history…</p>
+        <span class="eyebrow">What happens next</span>
+        <p class="prototype-note" data-workspace-summary>Pending means the business has your application. Reviewing means they’re considering it. Their decision will appear here.</p>
       </aside>
     </template>
 
     <template id="workspace-completed-template">
       <div class="panel">
-        <span class="eyebrow">Portfolio history</span>
-        <h2>Completed collaborations</h2>
+        <span class="eyebrow">Your history</span>
+        <h2>Completed work</h2>
         <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Feedback and verification</span>
-        <p class="prototype-note" data-workspace-summary>Completed collaborations are read from your account. Contribution verification and feedback publishing are separate features.</p>
+        <span class="eyebrow">Portfolio notes</span>
+        <p class="prototype-note" data-workspace-summary>Completed collaborations appear here after the work is closed out. Contribution verification is handled separately.</p>
       </aside>
     </template>
 
@@ -1028,8 +1038,8 @@
         <div id="talentProfileSkills" class="skill-row"></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Profile details</span>
-        <p class="prototype-note" data-profile-summary>Your profile, bio, and skills are saved to your DBBLE account.</p>
+        <span class="eyebrow">How businesses see you</span>
+        <p class="prototype-note" data-profile-summary>Your bio and listed skills help businesses understand what you can contribute when they review your application.</p>
       </aside>
     </template>
 
@@ -1037,7 +1047,7 @@
       <div class="panel">
         <div class="card-top">
           <h2>Your projects</h2>
-          <button class="btn btn-primary" id="newProjectBtn" type="button">Create project</button>
+          <button class="btn btn-primary" id="newProjectBtn" type="button">Post a project</button>
         </div>
         <div data-workspace-list></div>
       </div>
@@ -1049,37 +1059,37 @@
 
     <template id="business-applications-template">
       <div class="panel">
-        <span class="eyebrow">Talent pipeline</span>
-        <h2>Project applications</h2>
+        <span class="eyebrow">Talent applications</span>
+        <h2>Review applicants</h2>
         <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Applications</span>
-        <p class="prototype-note" data-workspace-summary>Review applicant portfolios and pitches, then mark applications as reviewing, accept, or reject them.</p>
+        <span class="eyebrow">Review guide</span>
+        <p class="prototype-note" data-workspace-summary>Open each applicant’s portfolio and pitch. Mark an application as reviewing while you decide. Accepting starts a shared collaboration.</p>
       </aside>
     </template>
 
     <template id="business-collaborations-template">
       <div class="panel">
-        <span class="eyebrow">Active project spaces</span>
-        <h2>Collaborations</h2>
+        <span class="eyebrow">Shared project spaces</span>
+        <h2>Active collaborations</h2>
         <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Shared progress</span>
-        <p class="prototype-note" data-workspace-summary>Open a collaboration to review its team and milestones.</p>
+        <span class="eyebrow">Manage shared work</span>
+        <p class="prototype-note" data-workspace-summary>Open a collaboration to manage its team, milestones, deliverables, and submissions.</p>
       </aside>
     </template>
 
     <template id="business-team-template">
       <div class="panel">
-        <span class="eyebrow">Business access</span>
-        <h2>Your membership</h2>
+        <span class="eyebrow">Your business access</span>
+        <h2>Your role</h2>
         <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Team directory</span>
-        <p class="prototype-note" data-workspace-summary>A shared team directory and invitations are not enabled yet.</p>
+        <span class="eyebrow">Team management</span>
+        <p class="prototype-note" data-workspace-summary>This page shows your role in the business. Inviting and managing other team members isn’t available yet.</p>
       </aside>
     </template>
 
