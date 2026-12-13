@@ -66,6 +66,9 @@ function mapProjectRecord(row) {
   return {
     id: row.id,
     title: row.title,
+    description: row.description || "",
+    deliverables: Array.isArray(row.deliverables) ? row.deliverables : [],
+    acceptanceCriteria: Array.isArray(row.acceptance_criteria) ? row.acceptance_criteria : [],
     business: business?.name || "Business",
     // The current schema has no business-verification field, so do not imply verification.
     verified: false,
@@ -94,6 +97,9 @@ async function loadProjects() {
     .select(`
       id,
       title,
+      description,
+      deliverables,
+      acceptance_criteria,
       category,
       opportunity_type,
       compensation_type,
@@ -230,6 +236,49 @@ function populateMarketplace() {
     input.checked = state.positions.includes(input.value);
   });
 }
+
+function renderProjectTextList(target, items, emptyMessage) {
+  if (!target) return;
+  target.replaceChildren();
+  const safeItems = Array.isArray(items)
+    ? items.map((item) => String(item ?? "").trim()).filter(Boolean)
+    : [];
+  if (!safeItems.length) {
+    const empty = document.createElement("p");
+    empty.className = "prototype-note";
+    empty.textContent = emptyMessage;
+    target.append(empty);
+    return;
+  }
+  const list = document.createElement("ul");
+  list.className = "project-requirement-list";
+  safeItems.forEach((item) => {
+    const entry = document.createElement("li");
+    entry.textContent = item;
+    list.append(entry);
+  });
+  target.append(list);
+}
+
+function parseProjectLines(value) {
+  return String(value ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+}
+
+function makeProjectSlug(title) {
+  const base = String(title ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 70);
+  return (base || "project") + "-" + Date.now().toString(36);
+}
+
 function populateProjectDetail(id) {
   const project = projects.find((item) => item.id === id);
   if (!project) {
@@ -237,6 +286,20 @@ function populateProjectDetail(id) {
   }
   const detail = document.querySelector("[data-project-detail]");
   detail.querySelector("[data-project-title]").textContent = project.title;
+  const description = detail.querySelector("[data-project-description]");
+  if (description) {
+    description.textContent = project.description || "The business has not added a project description yet.";
+  }
+  renderProjectTextList(
+    detail.querySelector("[data-project-deliverables]"),
+    project.deliverables,
+    "No deliverables have been listed yet.",
+  );
+  renderProjectTextList(
+    detail.querySelector("[data-project-acceptance]"),
+    project.acceptanceCriteria,
+    "No acceptance criteria have been listed yet.",
+  );
   detail.querySelector("[data-project-business]").textContent =
     project.business;
   detail.querySelector("[data-verified-business]").textContent =
@@ -327,9 +390,17 @@ function updateAppearanceButtons() {
   }
   const navThemeButton = app.querySelector("#navThemeBtn");
   if (navThemeButton) {
-    const enabled = currentTheme === "dark";
-    navThemeButton.setAttribute("aria-pressed", enabled);
-    navThemeButton.title = enabled ? "Disable dark mode" : "Enable dark mode";
+    navThemeButton.setAttribute("aria-pressed", currentTheme !== "light");
+    const switchToLight = currentTheme !== "light";
+    navThemeButton.title = switchToLight
+      ? "Switch to light mode"
+      : "Switch to dark mode";
+    navThemeButton.setAttribute(
+      "aria-label",
+      switchToLight ? "Switch to light mode" : "Switch to dark mode",
+    );
+    const themeIcon = navThemeButton.querySelector("[data-theme-icon]");
+    if (themeIcon) themeIcon.textContent = switchToLight ? "light_mode" : "dark_mode";
   }
   const darkButton = app.querySelector("#darkModeBtn");
   if (darkButton) {
@@ -496,38 +567,226 @@ function closeProjectModal() {
 }
 function openProjectModal() {
   if (document.querySelector("#projectModal")) return;
+  if (!currentUser?.id || !currentBusiness?.id) {
+    toast("A signed-in business account is required to create a project.");
+    return;
+  }
+
   modalReturnFocus = document.activeElement;
   const backdrop = cloneTemplate("project-modal-template").firstElementChild;
   document.body.append(backdrop);
   app.querySelector(".shell").inert = true;
   document.body.classList.add("modal-open");
   const modal = document.querySelector("#projectModal");
+  const form = modal.querySelector("#projectForm");
+  const compensationType = modal.querySelector("#newProjectCompensationType");
+  const compensationDetails = modal.querySelector("#newProjectCompensationDetails");
+  const opportunityType = modal.querySelector("#newProjectOpportunityType");
+  const maxContributors = modal.querySelector("#newProjectMaxContributors");
+  const preview = modal.querySelector("#projectPreview");
+  const notice = modal.querySelector("#projectFormNotice");
+  const saveDraftButton = modal.querySelector("#saveProjectDraft");
+  const publishButton = modal.querySelector("#publishProject");
+
   modal.querySelector("#closeModal").onclick = closeProjectModal;
   modal.onclick = (event) => {
     if (event.target === modal) closeProjectModal();
   };
-  modal.querySelector("#newProjectTitle").focus();
-  modal.querySelector("#projectForm").onsubmit = (event) => {
+
+  const syncProjectFields = () => {
+    const isIndividual = opportunityType.value === "individual";
+    maxContributors.disabled = isIndividual;
+    if (isIndividual) maxContributors.value = "1";
+    else if (Number(maxContributors.value) < 2) maxContributors.value = "2";
+    compensationDetails.placeholder =
+      compensationType.value === "experience"
+        ? "Optional context about the experience"
+        : "Describe the compensation clearly";
+  };
+  opportunityType.onchange = syncProjectFields;
+  compensationType.onchange = syncProjectFields;
+  syncProjectFields();
+
+  form.onsubmit = (event) => {
     event.preventDefault();
-    const form = event.currentTarget;
     if (!form.reportValidity()) return;
-    modal.querySelector("[data-preview-title]").textContent = modal
-      .querySelector("#newProjectTitle")
-      .value.trim();
+    const description = modal.querySelector("#newProjectDescription").value.trim();
+    const deliverables = parseProjectLines(
+      modal.querySelector("#newProjectDeliverables").value,
+    );
+    const acceptance = parseProjectLines(
+      modal.querySelector("#newProjectAcceptanceCriteria").value,
+    );
+    modal.querySelector("[data-preview-title]").textContent =
+      modal.querySelector("#newProjectTitle").value.trim();
     modal.querySelector("[data-preview-category]").textContent =
       modal.querySelector("#newProjectCategory").value;
-    modal.querySelector("[data-preview-deliverables]").textContent = modal
-      .querySelector("#newProjectDeliverables")
-      .value.trim();
-    modal.querySelector("[data-preview-workload]").textContent = modal
-      .querySelector("#newProjectWorkload")
-      .value.trim();
-    const preview = modal.querySelector("#projectPreview");
+    modal.querySelector("[data-preview-description]").textContent = description;
+    modal.querySelector("[data-preview-deliverables]").textContent =
+      deliverables.length ? deliverables.join(" · ") : "Not added yet";
+    modal.querySelector("[data-preview-acceptance]").textContent =
+      acceptance.length ? acceptance.join(" · ") : "Not added yet";
+    modal.querySelector("[data-preview-workload]").textContent =
+      modal.querySelector("#newProjectEstimatedHours").value
+        ? modal.querySelector("#newProjectEstimatedHours").value + " hours"
+        : "Not specified";
     preview.hidden = false;
     modal.querySelector("#projectPreviewTitle").focus();
-    toast("Local preview only. Nothing was published or saved.");
+    if (notice) {
+      notice.textContent = "Preview only. Choose Save draft or Publish project to store this listing.";
+      notice.hidden = false;
+      notice.dataset.state = "info";
+    }
   };
+
+  const createProject = async (status) => {
+    if (saveDraftButton.disabled || publishButton.disabled) return;
+    modal.querySelector("#newProjectDeliverables").setCustomValidity("");
+    modal.querySelector("#newProjectAcceptanceCriteria").setCustomValidity("");
+    compensationDetails.setCustomValidity("");
+    if (!form.reportValidity()) return;
+
+    const title = modal.querySelector("#newProjectTitle").value.trim();
+    const description = modal.querySelector("#newProjectDescription").value.trim();
+    const deliverables = parseProjectLines(
+      modal.querySelector("#newProjectDeliverables").value,
+    );
+    const acceptanceCriteria = parseProjectLines(
+      modal.querySelector("#newProjectAcceptanceCriteria").value,
+    );
+    const selectedCompensationType = compensationType.value;
+    const selectedCompensationDetails = compensationDetails.value.trim();
+
+    if (status === "published") {
+      if (!deliverables.length || !acceptanceCriteria.length) {
+        const missingField = !deliverables.length
+          ? modal.querySelector("#newProjectDeliverables")
+          : modal.querySelector("#newProjectAcceptanceCriteria");
+        missingField.setCustomValidity(
+          "Add at least one item before publishing this project.",
+        );
+        missingField.reportValidity();
+        missingField.addEventListener("input", () => missingField.setCustomValidity(""), { once: true });
+        return;
+      }
+      if (
+        selectedCompensationType !== "experience" &&
+        !selectedCompensationDetails
+      ) {
+        compensationDetails.setCustomValidity(
+          "Add clear compensation details before publishing.",
+        );
+        compensationDetails.reportValidity();
+        compensationDetails.addEventListener("input", () => compensationDetails.setCustomValidity(""), { once: true });
+        return;
+      }
+    }
+
+    const estimatedHoursInput = modal.querySelector("#newProjectEstimatedHours");
+    const maxContributorInput = modal.querySelector("#newProjectMaxContributors");
+    const isIndividual = opportunityType.value === "individual";
+    const applicationDeadline = modal.querySelector("#newProjectApplicationDeadline").value;
+    const skills = parseSkills(modal.querySelector("#newProjectSkills").value);
+    const payload = {
+      business_id: currentBusiness.id,
+      created_by: currentUser.id,
+      title,
+      slug: makeProjectSlug(title),
+      description,
+      objectives: description,
+      category: modal.querySelector("#newProjectCategory").value,
+      opportunity_type: opportunityType.value,
+      compensation_type: selectedCompensationType,
+      compensation_details: selectedCompensationDetails || null,
+      skills,
+      difficulty: modal.querySelector("#newProjectDifficulty").value,
+      estimated_hours: estimatedHoursInput.value
+        ? Number(estimatedHoursInput.value)
+        : null,
+      max_contributors: isIndividual ? 1 : Math.max(2, Number(maxContributorInput.value) || 2),
+      deliverables,
+      acceptance_criteria: acceptanceCriteria,
+      application_deadline: applicationDeadline
+        ? new Date(applicationDeadline + "T23:59:59").toISOString()
+        : null,
+      status,
+      featured: false,
+    };
+
+    saveDraftButton.disabled = true;
+    publishButton.disabled = true;
+    saveDraftButton.textContent = status === "draft" ? "Saving…" : "Save draft";
+    publishButton.textContent = status === "published" ? "Publishing…" : "Publish project";
+    if (notice) {
+      notice.textContent = status === "draft" ? "Saving your draft…" : "Publishing your project…";
+      notice.hidden = false;
+      notice.dataset.state = "info";
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from("projects")
+        .insert(payload)
+        .select("id, title, slug, description, status, category, opportunity_type, compensation_type, compensation_details, skills, difficulty, estimated_hours, max_contributors, deliverables, acceptance_criteria, created_at")
+        .single();
+      if (error) throw error;
+
+      closeProjectModal();
+
+      // The insert is already committed. A refresh failure must not make a
+      // successful save look like a failed write to the business owner.
+      try {
+        businessWorkspaceData.loaded = false;
+        businessWorkspaceData.error = null;
+        businessWorkspaceData.loading = null;
+        await loadBusinessWorkspaceData();
+
+        if (status === "published") {
+          await loadProjects();
+        }
+
+        const content = document.querySelector("#businessWorkspaceContent");
+        const selectedTab = content?.querySelector("[data-business-tab][aria-selected='true']");
+        if (content && selectedTab) {
+          renderBusinessWorkspaceTab(selectedTab.dataset.businessTab, content);
+        }
+      } catch (refreshError) {
+        console.error("Project saved, but workspace refresh failed:", refreshError);
+      }
+
+      toast(
+        status === "published"
+          ? "Project published and added to the marketplace."
+          : "Project draft saved to your business workspace.",
+      );
+      return data;
+    } catch (error) {
+      console.error("Unable to save DBBLE project:", error);
+      if (notice?.isConnected) {
+        notice.textContent =
+          error?.message || "We couldn't save this project. Please review your details and try again.";
+        notice.hidden = false;
+        notice.dataset.state = "error";
+      } else {
+        toast(error?.message || "We couldn't save this project. Please try again.");
+      }
+    } finally {
+      if (saveDraftButton.isConnected) {
+        saveDraftButton.disabled = false;
+        saveDraftButton.textContent = "Save draft";
+      }
+      if (publishButton.isConnected) {
+        publishButton.disabled = false;
+        publishButton.textContent = "Publish project";
+      }
+    }
+  };
+
+  saveDraftButton.onclick = () => void createProject("draft");
+  publishButton.onclick = () => void createProject("published");
+  modal.querySelector("#newProjectTitle").focus();
 }
+
 function handleDocumentKeydown(event) {
   const modal = document.querySelector("#projectModal");
   if (!modal) return;
@@ -1812,9 +2071,15 @@ function handleDocumentClick(event) {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
 
-  const appearanceButton = target.closest(
-    "#contrastModeBtn, #darkModeBtn, #navThemeBtn",
-  );
+  const navThemeButton = target.closest("#navThemeBtn");
+  if (navThemeButton) {
+    currentTheme = currentTheme === "light" ? "dark" : "light";
+    localStorage.setItem("dbl-appearance", currentTheme);
+    applyTheme();
+    return;
+  }
+
+  const appearanceButton = target.closest("#contrastModeBtn, #darkModeBtn");
   if (appearanceButton) {
     const selectedMode =
       appearanceButton.id === "contrastModeBtn" ? "contrast" : "dark";

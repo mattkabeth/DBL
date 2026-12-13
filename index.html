@@ -47,12 +47,12 @@
                 class="btn btn-icon nav-theme-toggle"
                 id="navThemeBtn"
                 type="button"
-                aria-label="Dark mode"
+                aria-label="Switch to dark mode"
                 aria-pressed="false"
                 title="Enable dark mode"
               >
                 <span class="material-symbols-outlined" aria-hidden="true"
-                  >dark_mode</span
+                   data-theme-icon>dark_mode</span
                 >
               </button>
               <a class="btn btn-secondary sign-in" href="#auth">Sign In</a>
@@ -105,7 +105,7 @@
           </div>
         </header>
         <aside class="prototype-banner" aria-label="Prototype status">
-          Marketplace listings are database-backed. Sign-in is connected; project creation and applications are still in development.
+          Marketplace listings and project publishing are database-backed. Application submission is still in development.
         </aside>
         <main data-route-content></main>
         <footer class="footer">
@@ -406,11 +406,16 @@
         <section class="container detail-layout">
           <div>
             <section class="brief-section">
-              <h2>Project scope</h2>
-              <p class="prototype-note">
-                Detailed objectives, deliverables, and acceptance criteria
-                aren't available in this prototype.
-              </p>
+              <h2>Project overview</h2>
+              <p data-project-description></p>
+            </section>
+            <section class="brief-section">
+              <h2>Deliverables</h2>
+              <div data-project-deliverables></div>
+            </section>
+            <section class="brief-section">
+              <h2>Acceptance criteria</h2>
+              <div data-project-acceptance></div>
             </section>
             <section class="brief-section">
               <h2>Required Skills</h2>
@@ -950,7 +955,7 @@
       <div class="panel">
         <div class="card-top">
           <h2>Your projects</h2>
-          <button class="btn btn-primary" id="newProjectBtn" type="button">Preview a Project</button>
+          <button class="btn btn-primary" id="newProjectBtn" type="button">Create project</button>
         </div>
         <div data-workspace-list></div>
       </div>
@@ -994,8 +999,8 @@
         >
           <div class="modal-head">
             <div>
-              <span class="eyebrow">Local project preview</span>
-              <h2 id="projectModalTitle">Preview a project</h2>
+              <span class="eyebrow">Project setup</span>
+              <h2 id="projectModalTitle">Create a project</h2>
             </div>
             <button
               class="btn btn-icon"
@@ -1007,69 +1012,92 @@
           </div>
           <form id="projectForm">
             <div class="form-group">
-              <label for="newProjectTitle">Project title</label
-              ><input
-                class="field"
-                id="newProjectTitle"
-                required
-                placeholder="Describe the work clearly"
-              />
+              <label for="newProjectTitle">Project title</label>
+              <input class="field" id="newProjectTitle" required maxlength="120" placeholder="Describe the work clearly" />
             </div>
             <div class="form-group">
-              <label for="newProjectCategory">Category</label
-              ><select class="field" id="newProjectCategory">
-                <option>UI/UX Design</option>
-                <option>Software Engineering</option>
-                <option>Branding</option>
-                <option>Digital Marketing</option>
+              <label for="newProjectDescription">Project overview</label>
+              <textarea class="field textarea" id="newProjectDescription" required maxlength="3000" placeholder="Explain the business need, context, and intended outcome."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="newProjectCategory">Category</label>
+              <select class="field" id="newProjectCategory" required>
+                <option value="UI/UX Design">UI/UX Design</option>
+                <option value="Software Engineering">Software Engineering</option>
+                <option value="Branding">Branding</option>
+                <option value="Digital Marketing">Digital Marketing</option>
+                <option value="Research">Research</option>
+                <option value="Content & Writing">Content & Writing</option>
+                <option value="Other">Other</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="newProjectDeliverables"
-                >Deliverables & acceptance criteria</label
-              ><textarea
-                class="field textarea"
-                id="newProjectDeliverables"
-                required
-                placeholder="What should be delivered and how will it be accepted?"
-              ></textarea>
+              <label for="newProjectOpportunityType">Opportunity format</label>
+              <select class="field" id="newProjectOpportunityType" required>
+                <option value="individual">Individual contributor</option>
+                <option value="team">Team opportunity</option>
+              </select>
             </div>
             <div class="form-group">
-              <label for="newProjectWorkload">Estimated workload</label
-              ><input
-                class="field"
-                id="newProjectWorkload"
-                required
-                placeholder="e.g. 20–30 hours"
-              />
+              <label for="newProjectMaxContributors">Maximum contributors</label>
+              <input class="field" id="newProjectMaxContributors" type="number" min="2" max="100" step="1" value="2" />
+              <p class="prototype-note">Individual opportunities are limited to one contributor.</p>
             </div>
-            <button class="btn btn-primary" type="submit">
-              Preview Project
-            </button>
+            <div class="form-group">
+              <label for="newProjectCompensationType">Compensation type</label>
+              <select class="field" id="newProjectCompensationType" required>
+                <option value="experience">Experience / portfolio project</option>
+                <option value="paid">Paid</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="newProjectCompensationDetails">Compensation details</label>
+              <input class="field" id="newProjectCompensationDetails" maxlength="500" placeholder="Optional for experience projects" />
+            </div>
+            <div class="form-group">
+              <label for="newProjectSkills">Relevant skills</label>
+              <textarea class="field textarea" id="newProjectSkills" placeholder="One skill per line, or separate skills with commas."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="newProjectDifficulty">Difficulty</label>
+              <select class="field" id="newProjectDifficulty" required>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate" selected>Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="newProjectEstimatedHours">Estimated hours</label>
+              <input class="field" id="newProjectEstimatedHours" type="number" min="0.5" max="10000" step="0.5" placeholder="e.g. 20" />
+            </div>
+            <div class="form-group">
+              <label for="newProjectApplicationDeadline">Application deadline (optional)</label>
+              <input class="field" id="newProjectApplicationDeadline" type="date" />
+            </div>
+            <div class="form-group">
+              <label for="newProjectDeliverables">Deliverables</label>
+              <textarea class="field textarea" id="newProjectDeliverables" placeholder="Add one deliverable per line."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="newProjectAcceptanceCriteria">Acceptance criteria</label>
+              <textarea class="field textarea" id="newProjectAcceptanceCriteria" placeholder="Add one objective acceptance criterion per line."></textarea>
+            </div>
+            <p id="projectFormNotice" class="form-notice" role="status" hidden></p>
+            <div class="card-top">
+              <button class="btn btn-secondary" type="submit">Preview details</button>
+              <button class="btn btn-secondary" id="saveProjectDraft" type="button">Save draft</button>
+              <button class="btn btn-primary" id="publishProject" type="button">Publish project</button>
+            </div>
           </form>
-          <section
-            class="project-preview"
-            id="projectPreview"
-            aria-labelledby="projectPreviewTitle"
-            aria-live="polite"
-            hidden
-          >
-            <span class="eyebrow">Local preview only</span>
+          <section class="project-preview" id="projectPreview" aria-labelledby="projectPreviewTitle" aria-live="polite" hidden>
+            <span class="eyebrow">Project preview</span>
             <h3 id="projectPreviewTitle" data-preview-title tabindex="-1"></h3>
-            <p>
-              <strong>Category:</strong> <span data-preview-category></span>
-            </p>
-            <p>
-              <strong>Scope:</strong> <span data-preview-deliverables></span>
-            </p>
-            <p>
-              <strong>Estimated workload:</strong>
-              <span data-preview-workload></span>
-            </p>
-            <p class="prototype-note">
-              This preview is not published or saved and will be lost when you
-              close this dialog.
-            </p>
+            <p><strong>Category:</strong> <span data-preview-category></span></p>
+            <p><strong>Overview:</strong> <span data-preview-description></span></p>
+            <p><strong>Deliverables:</strong> <span data-preview-deliverables></span></p>
+            <p><strong>Acceptance criteria:</strong> <span data-preview-acceptance></span></p>
+            <p><strong>Estimated workload:</strong> <span data-preview-workload></span></p>
           </section>
         </section>
       </div>
