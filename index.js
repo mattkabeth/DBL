@@ -2,6 +2,26 @@ import { supabase } from "./src/supabase.js";
 
 import darkHeroImage from "./assets/dbl-hero-dark.svg?url";
 
+const SUBMISSION_FILES_BUCKET = "submission-files";
+const MAX_SUBMISSION_FILE_BYTES = 10 * 1024 * 1024;
+const SUBMISSION_FILE_TYPES = {
+  pdf: { mime: "application/pdf", accepted: ["application/pdf"] },
+  docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", accepted: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
+  xlsx: { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", accepted: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] },
+  txt: { mime: "text/plain", accepted: ["text/plain"] },
+  md: { mime: "text/markdown", accepted: ["text/markdown", "text/plain"] },
+  csv: { mime: "text/csv", accepted: ["text/csv", "application/vnd.ms-excel"] },
+  json: { mime: "application/json", accepted: ["application/json", "text/json"] },
+  png: { mime: "image/png", accepted: ["image/png"] },
+  jpg: { mime: "image/jpeg", accepted: ["image/jpeg"] },
+  jpeg: { mime: "image/jpeg", accepted: ["image/jpeg"] },
+  webp: { mime: "image/webp", accepted: ["image/webp"] },
+  html: { mime: "text/html", accepted: ["text/html"] },
+  css: { mime: "text/css", accepted: ["text/css"] },
+  js: { mime: "text/javascript", accepted: ["text/javascript", "application/javascript"] },
+  ts: { mime: "text/plain", accepted: ["text/plain", "video/mp2t"] },
+};
+
 let projects = [];
 let projectsLoadError = null;
 let currentUser = null;
@@ -1937,7 +1957,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
 
   if (deliverableIds.length) {
     const submissionsResult = await supabase.from("submissions").select(
-      "id, deliverable_id, submitted_by, version, submission_text, file_urls, external_url, status, submitted_at, collaboration_id"
+      "id, deliverable_id, submitted_by, version, submission_text, file_urls, storage_paths, external_url, status, submitted_at, collaboration_id"
     ).in("deliverable_id", deliverableIds).order("version", { ascending: false });
     if (submissionsResult.error) throw submissionsResult.error;
     submissions = submissionsResult.data ?? [];
@@ -2109,7 +2129,7 @@ function renderCollaborationWorkspace(data) {
   if (note) note.textContent = data.canReview
     ? "You can review submissions, request revisions, and verify approved contributions. Every decision is recorded."
     : data.canSubmit
-      ? "Submit notes and HTTPS links against each deliverable. Business feedback and verification decisions will appear here."
+      ? "Submit notes, external links, or private attachments against each deliverable. Business feedback and verification decisions will appear here."
       : "Milestones, deliverables, and project progress are shared with this collaboration.";
 }
 
@@ -2181,6 +2201,44 @@ function makeContributionVerificationPanel(contribution, data) {
   return panel;
 }
 
+function appendPrivateSubmissionAttachment(container, path, index) {
+  const row = document.createElement("div");
+  row.className = "submission-private-attachment";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-secondary";
+  button.textContent = "Prepare private attachment " + (index + 1);
+  const status = document.createElement("span");
+  status.className = "provider-setup-note";
+  status.textContent = "Secure link expires after five minutes.";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Preparing secure link…";
+    try {
+      const { data, error } = await supabase.storage
+        .from(SUBMISSION_FILES_BUCKET)
+        .createSignedUrl(path, 300, { download: true });
+      if (error) throw error;
+      if (!data?.signedUrl) throw new Error("A secure attachment link could not be created.");
+      const link = document.createElement("a");
+      link.className = "collaboration-submission-link";
+      link.href = data.signedUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Download private attachment " + (index + 1) + " ↗";
+      row.replaceChildren(link, status);
+    } catch (error) {
+      console.error("Unable to create private attachment link:", error);
+      status.textContent = error?.message || "You do not have access to this attachment.";
+      button.disabled = false;
+      button.textContent = "Retry secure link";
+      row.replaceChildren(button, status);
+    }
+  });
+  row.append(button, status);
+  container.append(row);
+}
+
 function makeCollaborationSubmissionCard(submission, data) {
   const card = document.createElement("article");
   card.className = "collaboration-submission-card";
@@ -2210,8 +2268,10 @@ function makeCollaborationSubmissionCard(submission, data) {
   }
   appendSafeHttpsLink(card, submission.external_url, "Open submitted work ↗");
   (Array.isArray(submission.file_urls) ? submission.file_urls : []).forEach((url, index) =>
-    appendSafeHttpsLink(card, url, "Open file link " + (index + 1) + " ↗")
+    appendSafeHttpsLink(card, url, "Open external file link " + (index + 1) + " ↗")
   );
+  const privatePaths = Array.isArray(submission.storage_paths) ? submission.storage_paths : [];
+  privatePaths.forEach((path, index) => appendPrivateSubmissionAttachment(card, path, index));
 
   const feedback = data.reviews.filter((review) => review.submission_id === submission.id);
   feedback.forEach((review) => {
@@ -2343,16 +2403,29 @@ function makeCollaborationDeliverableCard(deliverable, data) {
     const files = document.createElement("textarea");
     files.id = "submission-files-" + deliverable.id;
     fileLabel.htmlFor = files.id;
-    fileLabel.textContent = "Links to files (HTTPS, one per line; up to five)";
+    fileLabel.textContent = "External file links (HTTPS, one per line; up to five)";
     files.className = "field textarea";
     files.name = "file_urls";
     files.rows = 2;
     files.placeholder = "https://…";
+    const uploadLabel = document.createElement("label");
+    const uploads = document.createElement("input");
+    uploads.id = "submission-uploads-" + deliverable.id;
+    uploadLabel.htmlFor = uploads.id;
+    uploadLabel.textContent = "Upload private attachments (up to five)";
+    uploads.className = "field submission-file-input";
+    uploads.name = "attachments";
+    uploads.type = "file";
+    uploads.multiple = true;
+    uploads.accept = ".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp,.html,.css,.js,.ts";
+    const uploadHelp = document.createElement("p");
+    uploadHelp.className = "provider-setup-note";
+    uploadHelp.textContent = "PDF, DOCX, XLSX, text, CSV, JSON, images, and source files · 10 MB per file. Attachments stay private to this collaboration.";
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "btn btn-primary";
     submit.textContent = deliverable.status === "revision_requested" ? "Submit revision" : "Submit deliverable";
-    form.append(label, notesLabel, notes, urlLabel, url, fileLabel, files, submit);
+    form.append(label, notesLabel, notes, urlLabel, url, fileLabel, files, uploadLabel, uploads, uploadHelp, submit);
     form.onsubmit = (event) => void submitCollaborationDeliverable(event, deliverable, data, form);
     card.append(form);
   } else if (data.canSubmit && deliverable.status === "submitted") {
@@ -2373,18 +2446,21 @@ function makeCollaborationDeliverableCard(deliverable, data) {
 
 async function submitCollaborationDeliverable(event, deliverable, data, form) {
   event.preventDefault();
-  if (!form?.reportValidity() || !data.myMembership?.id) return;
+  if (!form?.reportValidity() || !data.myMembership?.id || !currentUser?.id) return;
   const submit = form.querySelector('[type="submit"]');
   const notes = String(form.elements.submission_text.value || "").trim();
   const externalUrl = String(form.elements.external_url.value || "").trim();
   const fileUrls = String(form.elements.file_urls.value || "")
-    .split(/\r?\n/)
-    .map((value) => value.trim())
+    .split(String.fromCharCode(10))
+    .map((value) => value.replaceAll(String.fromCharCode(13), "").trim())
     .filter(Boolean);
-  if (!notes && !externalUrl && !fileUrls.length) {
-    toast("Add work notes or at least one HTTPS link before submitting.");
+  const selectedFiles = [...(form.elements.attachments?.files || [])];
+
+  if (selectedFiles.length > 5) {
+    toast("Choose no more than five private attachments.");
     return;
   }
+
   const safeHttps = (value) => {
     try {
       const url = new URL(value);
@@ -2392,12 +2468,61 @@ async function submitCollaborationDeliverable(event, deliverable, data, form) {
     } catch { return false; }
   };
   if ((externalUrl && !safeHttps(externalUrl)) || fileUrls.some((url) => !safeHttps(url)) || fileUrls.length > 5) {
-    toast("Use valid HTTPS links only, with no more than five file links.");
+    toast("Use valid HTTPS links only, with no more than five external file links.");
     return;
   }
+
+  const uploadPlan = [];
+  for (const file of selectedFiles) {
+    const extension = String(file.name.split(".").pop() || "").toLowerCase();
+    const type = SUBMISSION_FILE_TYPES[extension];
+    if (!type) {
+      toast("One or more files use an unsupported file type.");
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_SUBMISSION_FILE_BYTES) {
+      toast("Each attachment must be larger than 0 bytes and no larger than 10 MB.");
+      return;
+    }
+    if (file.type && file.type !== "application/octet-stream" && !type.accepted.includes(file.type)) {
+      toast("A file's type does not match its extension. Please choose it again.");
+      return;
+    }
+    uploadPlan.push({
+      file,
+      mime: type.mime,
+      path: [
+        data.collaboration.id,
+        deliverable.id,
+        currentUser.id,
+        crypto.randomUUID() + "." + extension,
+      ].join("/"),
+    });
+  }
+
+  if (!notes && !externalUrl && !fileUrls.length && !uploadPlan.length) {
+    toast("Add work notes, a link, or at least one private attachment before submitting.");
+    return;
+  }
+
   submit.disabled = true;
-  submit.textContent = "Submitting…";
+  submit.textContent = "Uploading and submitting…";
+  const uploadedPaths = [];
+  let submissionCommitted = false;
+
   try {
+    for (const item of uploadPlan) {
+      const { error } = await supabase.storage
+        .from(SUBMISSION_FILES_BUCKET)
+        .upload(item.path, item.file, {
+          cacheControl: "0",
+          contentType: item.mime,
+          upsert: false,
+        });
+      if (error) throw error;
+      uploadedPaths.push(item.path);
+    }
+
     const { data: inserted, error } = await supabase.from("submissions").insert({
       deliverable_id: deliverable.id,
       submitted_by: data.myMembership.id,
@@ -2405,15 +2530,29 @@ async function submitCollaborationDeliverable(event, deliverable, data, form) {
       submission_text: notes || null,
       external_url: externalUrl || null,
       file_urls: fileUrls,
+      storage_paths: uploadedPaths,
     }).select("id, version, status").single();
     if (error) throw error;
     if (!inserted?.id) throw new Error("The submission wasn't confirmed. Refresh the collaboration and check the history.");
-    await refreshCollaborationWorkspace(data.collaboration.id);
-    toast("Deliverable submitted for review.");
+
+    submissionCommitted = true;
+    try {
+      await refreshCollaborationWorkspace(data.collaboration.id);
+      toast("Deliverable and private attachments submitted for review.");
+    } catch (refreshError) {
+      console.error("Submission saved, but the collaboration view did not refresh:", refreshError);
+      toast("Your submission was saved. Refresh the collaboration to see it.");
+    }
   } catch (error) {
     console.error("Unable to submit collaboration deliverable:", error);
+    if (!submissionCommitted && uploadedPaths.length) {
+      const { error: cleanupError } = await supabase.storage
+        .from(SUBMISSION_FILES_BUCKET)
+        .remove(uploadedPaths);
+      if (cleanupError) console.warn("Could not remove unattached submission files:", cleanupError);
+    }
     toast(error?.message || "We couldn't submit this deliverable. Please try again.");
-    if (submit.isConnected) {
+    if (submit.isConnected && !submissionCommitted) {
       submit.disabled = false;
       submit.textContent = deliverable.status === "revision_requested" ? "Submit revision" : "Submit deliverable";
     }

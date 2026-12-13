@@ -2078,3 +2078,12 @@ html[data-theme="dark"] .account-choice-radio:checked + label:hover:not(:active)
   .collaboration-submission-card .application-card-head { flex-direction: column; }
   .collaboration-submission-card .application-actions .btn { width: 100%; }
 }
+
+
+/* Private submission attachments */
+.submission-file-input { padding: 12px; }
+.submission-private-attachment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.submission-private-attachment .btn { flex: 0 0 auto; }
+.submission-private-attachment .provider-setup-note { margin: 0; }
+.submission-private-attachment a { overflow-wrap: anywhere; }
+.submission-attachments-note { color: var(--muted); font-size: 0.82rem; }
