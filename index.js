@@ -873,7 +873,7 @@ function initializeAuthRoute() {
 
       try {
         const siteUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
-        const redirectTo = new URL("#auth", siteUrl).toString();
+        const redirectTo = siteUrl.toString();
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo,
         });
@@ -1323,11 +1323,6 @@ async function initializeApplication() {
     postAuthRoute = requestedRoute;
   }
 
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) console.error("Unable to restore DBBLE session:", sessionError);
-  currentUser = sessionData?.session?.user || null;
-  authStateReady = true;
-
   supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
     currentUser = session?.user || null;
@@ -1354,6 +1349,14 @@ async function initializeApplication() {
       render();
     }
   });
+
+  // Listen before restoring the stored session so recovery callbacks are not missed.
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) console.error("Unable to restore DBBLE session:", sessionError);
+  currentUser = sessionData?.session?.user || currentUser;
+  authStateReady = true;
+
+
 
   await loadProjects();
   render(location.hash === "#home-how" ? "home-how" : null);
