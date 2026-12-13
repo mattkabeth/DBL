@@ -4,6 +4,10 @@ import darkHeroImage from "./assets/dbl-hero-dark.svg?url";
 
 let projects = [];
 let projectsLoadError = null;
+let currentUser = null;
+let postAuthRoute = null;
+let authMode = "signup";
+let authStateReady = false;
 
 
 let app;
@@ -104,12 +108,12 @@ async function loadProjects() {
   if (error) {
     projects = [];
     projectsLoadError = error;
-    console.error("Unable to load published DBL projects:", error);
+    console.error("Unable to load published DBBLE projects:", error);
     return;
   }
 
   projects = (data ?? []).map(mapProjectRecord);
-  console.info(`Loaded ${projects.length} published DBL project(s).`);
+  console.info(`Loaded ${projects.length} published DBBLE project(s).`);
 }
 
 function makeProjectStatusMessage(message) {
@@ -259,6 +263,10 @@ function routeFor(hash) {
       ? hash
       : "#not-found";
   }
+  if (["#talent", "#business"].includes(hash) && !currentUser) {
+    postAuthRoute = hash;
+    return "#auth";
+  }
   if (
     ["#marketplace", "#talent", "#business", "#auth", "#accessibility"].includes(
       hash,
@@ -366,6 +374,46 @@ function updateActiveNavigation(hash, route) {
       else link.removeAttribute("aria-current");
     });
 }
+function preferredWorkspaceRoute(user = currentUser) {
+  // This metadata controls only the first landing destination, never access permissions.
+  return user?.user_metadata?.preferred_account_type === "Business"
+    ? "#business"
+    : "#talent";
+}
+function updateAuthNavigation() {
+  if (!app) return;
+  const signedIn = Boolean(currentUser);
+  const displayName =
+    currentUser?.user_metadata?.display_name ||
+    currentUser?.email?.split("@")[0] ||
+    "Account";
+  const desktopSignIn = app.querySelector(".sign-in");
+  const desktopGetStarted = app.querySelector(".get-started");
+  const desktopAccount = app.querySelector("#navAccountLink");
+  const desktopSignOut = app.querySelector("#navSignOutBtn");
+  const mobileSignIn = app.querySelector("#mobileSignInLink");
+  const mobileGetStarted = app.querySelector("#mobileGetStartedLink");
+  const mobileAccount = app.querySelector("#mobileAccountLink");
+  const mobileSignOut = app.querySelector("#mobileSignOutBtn");
+
+  if (desktopSignIn) desktopSignIn.hidden = signedIn;
+  if (desktopGetStarted) desktopGetStarted.hidden = signedIn;
+  if (desktopAccount) {
+    desktopAccount.hidden = !signedIn;
+    desktopAccount.textContent = displayName;
+    desktopAccount.href = preferredWorkspaceRoute();
+  }
+  if (desktopSignOut) desktopSignOut.hidden = !signedIn;
+
+  if (mobileSignIn) mobileSignIn.hidden = signedIn;
+  if (mobileGetStarted) mobileGetStarted.hidden = signedIn;
+  if (mobileAccount) {
+    mobileAccount.hidden = !signedIn;
+    mobileAccount.textContent = "My workspace · " + displayName;
+    mobileAccount.href = preferredWorkspaceRoute();
+  }
+  if (mobileSignOut) mobileSignOut.hidden = !signedIn;
+}
 function render(scrollTarget = null) {
   const hash = location.hash || "#home";
   const route = routeFor(hash);
@@ -383,6 +431,7 @@ function render(scrollTarget = null) {
   updateActiveNavigation(hash, route);
   applyTheme();
   applyTextSize();
+  updateAuthNavigation();
   initializeActiveRoute(route);
   scrollToTop("instant");
   if (scrollTarget) {
@@ -671,17 +720,171 @@ function initializeBusinessRoute() {
   });
   showTab(tabs[0]);
 }
+function setAuthMode(mode) {
+  authMode = mode;
+  const signupFields = document.querySelector("#authSignupFields");
+  const nameInput = document.querySelector("#accountName");
+  const passwordInput = document.querySelector("#accountPassword");
+  const title = document.querySelector("#authFormTitle");
+  const description = document.querySelector("#authFormDescription");
+  const submit = document.querySelector("#authSubmitBtn");
+  const prompt = document.querySelector("#authModePrompt");
+  const toggle = document.querySelector("#authModeToggle");
+
+  if (signupFields) signupFields.hidden = mode !== "signup";
+  if (nameInput) nameInput.required = mode === "signup";
+  if (passwordInput) {
+    passwordInput.autocomplete =
+      mode === "signup" ? "new-password" : "current-password";
+  }
+  if (title) title.textContent = mode === "signup" ? "Create your account" : "Welcome back";
+  if (description) {
+    description.textContent =
+      mode === "signup"
+        ? "Create an account to start building your portfolio or posting real projects."
+        : "Sign in to continue to your DBBLE workspace.";
+  }
+  if (submit) submit.textContent = mode === "signup" ? "Create account" : "Sign in";
+  if (prompt) prompt.textContent =
+    mode === "signup" ? "Already have an account?" : "New to DBBLE?";
+  if (toggle) toggle.textContent = mode === "signup" ? "Sign in" : "Create an account";
+}
+function setAuthNotice(message, kind = "info") {
+  const notice = document.querySelector("#authNotice");
+  if (!notice) return;
+  notice.textContent = message;
+  notice.dataset.state = kind;
+  notice.hidden = false;
+}
+async function ensureProfileExists(user) {
+  if (!user?.id) throw new Error("Your account was created, but its profile could not be identified.");
+  const displayName =
+    user.user_metadata?.display_name ||
+    user.email?.split("@")[0] ||
+    "New member";
+  const { error } = await supabase
+    .from("profiles")
+    .upsert(
+      { id: user.id, display_name: displayName },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+  if (error) throw error;
+}
+function showSignedInAuthPanel() {
+  const form = document.querySelector("#authForm");
+  const signedInPanel = document.querySelector("#authSignedIn");
+  if (!form || !signedInPanel || !currentUser) return;
+  form.hidden = true;
+  signedInPanel.hidden = false;
+  const identity = signedInPanel.querySelector("[data-auth-identity]");
+  if (identity) identity.textContent = currentUser.email || "Signed-in account";
+  const workspaceLink = signedInPanel.querySelector("#authGoWorkspace");
+  if (workspaceLink) {
+    workspaceLink.href = preferredWorkspaceRoute();
+    workspaceLink.textContent =
+      preferredWorkspaceRoute() === "#business"
+        ? "Open business workspace"
+        : "Open talent workspace";
+  }
+}
+function navigateAfterAuthentication(user = currentUser) {
+  const destination = postAuthRoute || preferredWorkspaceRoute(user);
+  postAuthRoute = null;
+  history.replaceState(null, "", destination);
+  render();
+}
+async function signOutCurrentUser() {
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    toast("Sign out failed: " + error.message);
+    return;
+  }
+  postAuthRoute = null;
+  history.replaceState(null, "", "#home");
+  render();
+  toast("You have been signed out.");
+}
 function initializeAuthRoute() {
   const authForm = document.querySelector("#authForm");
-  authForm.onsubmit = (event) => {
+  const signedInPanel = document.querySelector("#authSignedIn");
+  if (!authForm || !signedInPanel) return;
+
+  if (currentUser) {
+    showSignedInAuthPanel();
+    return;
+  }
+
+  authForm.hidden = false;
+  signedInPanel.hidden = true;
+  const toggle = document.querySelector("#authModeToggle");
+  toggle.onclick = () => setAuthMode(authMode === "signup" ? "signin" : "signup");
+  setAuthMode("signup");
+
+  authForm.onsubmit = async (event) => {
     event.preventDefault();
-    const role = new FormData(authForm).get("role");
+    if (!authForm.reportValidity()) return;
+
+    const values = new FormData(authForm);
+    const email = String(values.get("email") || "").trim().toLowerCase();
+    const password = String(values.get("password") || "");
+    const submit = document.querySelector("#authSubmitBtn");
     const notice = document.querySelector("#authNotice");
-    notice.textContent =
-      role === "Business"
-        ? "Business registration isn't available in this prototype. No account was created."
-        : "Talent registration isn't available in this prototype. No account was created.";
-    notice.hidden = false;
+    notice.hidden = true;
+    submit.disabled = true;
+
+    try {
+      if (authMode === "signup") {
+        const displayName = String(values.get("name") || "").trim();
+        const preferredAccountType = String(values.get("role") || "Talent");
+        const emailRedirectTo = new URL(
+          import.meta.env.BASE_URL,
+          window.location.origin,
+        ).toString();
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo,
+            data: {
+              display_name: displayName,
+              preferred_account_type: preferredAccountType,
+            },
+          },
+        });
+        if (error) throw error;
+
+        if (data.session && data.user) {
+          currentUser = data.user;
+          await ensureProfileExists(data.user);
+          navigateAfterAuthentication(data.user);
+          toast("Your DBBLE account is ready.");
+        } else {
+          setAuthNotice(
+            "Account created. Check your inbox for the confirmation link, then return here to sign in.",
+            "success",
+          );
+          setAuthMode("signin");
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        currentUser = data.user;
+        await ensureProfileExists(data.user);
+        navigateAfterAuthentication(data.user);
+        toast("Welcome back.");
+      }
+    } catch (error) {
+      console.error("DBBLE authentication failed:", error);
+      setAuthNotice(
+        error?.message || "We couldn't complete that request. Please try again.",
+        "error",
+      );
+    } finally {
+      if (submit.isConnected) submit.disabled = false;
+    }
   };
 }
 function initializeActiveRoute(route) {
@@ -732,6 +935,13 @@ function handleDocumentClick(event) {
       "aria-label",
       mobile.classList.contains("open") ? "Close menu" : "Open menu",
     );
+    return;
+  }
+
+  const signOutButton = target.closest("[data-sign-out]");
+  if (signOutButton) {
+    event.preventDefault();
+    void signOutCurrentUser();
     return;
   }
 
@@ -1027,6 +1237,36 @@ async function initializeApplication() {
   window.addEventListener("hashchange", syncLocation);
   window.addEventListener("popstate", syncLocation);
   window.addEventListener("resize", syncSearchPlaceholder);
+
+  const requestedRoute = location.hash;
+  if (["#talent", "#business"].includes(requestedRoute)) {
+    postAuthRoute = requestedRoute;
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) console.error("Unable to restore DBBLE session:", sessionError);
+  currentUser = sessionData?.session?.user || null;
+  authStateReady = true;
+
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const wasSignedIn = Boolean(currentUser);
+    currentUser = session?.user || null;
+    updateAuthNavigation();
+
+    if (activeRoute === "#auth") initializeAuthRoute();
+
+    if (
+      authStateReady &&
+      wasSignedIn &&
+      !currentUser &&
+      ["#talent", "#business"].includes(activeRoute)
+    ) {
+      postAuthRoute = activeRoute;
+      history.replaceState(null, "", "#auth");
+      render();
+    }
+  });
+
   await loadProjects();
   render(location.hash === "#home-how" ? "home-how" : null);
 }

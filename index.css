@@ -1892,3 +1892,46 @@ html[data-theme="dark"] .account-choice-radio:checked + label:hover:not(:active)
     transition: none;
   }
 }
+
+
+/* DBBLE authentication and responsive state controls */
+[hidden] {
+  display: none !important;
+}
+.nav-account-link {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-signout-btn {
+  white-space: nowrap;
+}
+.auth-mode-toggle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.auth-signed-in {
+  display: grid;
+  gap: 16px;
+}
+.auth-panel-signout {
+  width: 100%;
+}
+.nav-mobile-signout {
+  border: 0;
+  padding: 12px 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.form-notice[data-state="error"] {
+  color: #b64a3a;
+}
+.form-notice[data-state="success"] {
+  color: var(--natural);
+}
