@@ -1907,7 +1907,7 @@ function renderBusinessWorkspaceTab(tabName, content) {
 }
 
 async function loadCollaborationWorkspaceData(collaborationId) {
-  const [collaborationResult, membersResult, milestonesResult] = await Promise.all([
+  const [collaborationResult, membersResult, milestonesResult, deliverablesResult] = await Promise.all([
     supabase.from("collaborations").select(
       "id, project_id, business_id, status, started_at, completed_at, project:projects!collaborations_project_id_fkey(id, title, description, deliverables, acceptance_criteria), business:businesses!collaborations_business_id_fkey(id, name)"
     ).eq("id", collaborationId).maybeSingle(),
@@ -1917,13 +1917,53 @@ async function loadCollaborationWorkspaceData(collaborationId) {
     supabase.from("milestones").select(
       "id, title, description, status, due_date, completed_at, sort_order, created_at"
     ).eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
+    supabase.from("deliverables").select(
+      "id, collaboration_id, title, description, acceptance_criteria, due_date, status, created_at"
+    ).eq("collaboration_id", collaborationId).order("created_at", { ascending: true }),
   ]);
   if (collaborationResult.error) throw collaborationResult.error;
   if (membersResult.error) throw membersResult.error;
   if (milestonesResult.error) throw milestonesResult.error;
+  if (deliverablesResult.error) throw deliverablesResult.error;
   if (!collaborationResult.data) throw new Error("This collaboration space isn't available to your account.");
 
   const collaboration = collaborationResult.data;
+  const deliverables = deliverablesResult.data ?? [];
+  const deliverableIds = deliverables.map((item) => item.id);
+  let submissions = [];
+  let reviews = [];
+  let revisionRequests = [];
+  let contributions = [];
+
+  if (deliverableIds.length) {
+    const submissionsResult = await supabase.from("submissions").select(
+      "id, deliverable_id, submitted_by, version, submission_text, file_urls, external_url, status, submitted_at, collaboration_id"
+    ).in("deliverable_id", deliverableIds).order("version", { ascending: false });
+    if (submissionsResult.error) throw submissionsResult.error;
+    submissions = submissionsResult.data ?? [];
+
+    const submissionIds = submissions.map((item) => item.id);
+    if (submissionIds.length) {
+      const [reviewsResult, revisionResult, contributionsResult] = await Promise.all([
+        supabase.from("submission_reviews").select(
+          "id, submission_id, reviewer_id, decision, feedback, created_at"
+        ).in("submission_id", submissionIds).order("created_at", { ascending: false }),
+        supabase.from("revision_requests").select(
+          "id, submission_id, instructions, status, created_at, addressed_at"
+        ).in("submission_id", submissionIds).order("created_at", { ascending: false }),
+        supabase.from("contribution_records").select(
+          "id, collaboration_id, collaboration_member_id, deliverable_id, submission_id, title, description, contribution_type, evidence, status, submitted_at, verified_at"
+        ).in("submission_id", submissionIds).order("submitted_at", { ascending: false }),
+      ]);
+      if (reviewsResult.error) throw reviewsResult.error;
+      if (revisionResult.error) throw revisionResult.error;
+      if (contributionsResult.error) throw contributionsResult.error;
+      reviews = reviewsResult.data ?? [];
+      revisionRequests = revisionResult.data ?? [];
+      contributions = contributionsResult.data ?? [];
+    }
+  }
+
   let businessRole = null;
   if (currentBusiness?.id === collaboration.business_id) {
     const { data, error } = await supabase.from("business_members").select("role")
@@ -1931,10 +1971,30 @@ async function loadCollaborationWorkspaceData(collaborationId) {
     if (error) throw error;
     businessRole = data?.role ?? null;
   }
+
+  const members = membersResult.data ?? [];
+  const roles = ["owner", "admin", "project_manager", "reviewer"];
+  const isBusinessReviewer = roles.includes(businessRole);
+  const myMembership = members.find((member) =>
+    member.user_id === currentUser?.id && member.status === "active"
+  ) ?? null;
+
   return {
-    collaboration, members: membersResult.data ?? [], milestones: milestonesResult.data ?? [],
+    collaboration,
+    members,
+    milestones: milestonesResult.data ?? [],
+    deliverables,
+    submissions,
+    reviews,
+    revisionRequests,
+    contributions,
     businessRole,
-    canManage: collaboration.status === "active" && ["owner", "admin", "project_manager"].includes(businessRole),
+    myMembership,
+    canManage: collaboration.status === "active" &&
+      ["owner", "admin", "project_manager"].includes(businessRole),
+    canReview: collaboration.status === "active" && isBusinessReviewer,
+    canVerify: ["active", "completed"].includes(collaboration.status) && isBusinessReviewer,
+    canSubmit: collaboration.status === "active" && Boolean(myMembership),
   };
 }
 
@@ -2007,18 +2067,14 @@ function renderCollaborationWorkspace(data) {
 
   if (deliverablesList) {
     deliverablesList.replaceChildren();
-    const items = Array.isArray(project?.deliverables) ? project.deliverables : [];
-    if (items.length) {
-      items.forEach((item) => {
-        const line = document.createElement("div");
-        line.className = "collaboration-deliverable";
-        line.textContent = typeof item === "string" ? item : item?.title || item?.name || item?.description || "Project deliverable";
-        deliverablesList.append(line);
-      });
+    if (data.deliverables.length) {
+      deliverablesList.append(...data.deliverables.map((deliverable) =>
+        makeCollaborationDeliverableCard(deliverable, data)
+      ));
     } else {
       const empty = document.createElement("p");
       empty.className = "prototype-note";
-      empty.textContent = "No deliverables were listed in the original project brief.";
+      empty.textContent = "No deliverables were defined in the original project brief.";
       deliverablesList.append(empty);
     }
   }
@@ -2050,9 +2106,375 @@ function renderCollaborationWorkspace(data) {
   if (manager) manager.hidden = !data.canManage;
   if (form && data.canManage) form.onsubmit = (event) => void createCollaborationMilestone(event, data.collaboration.id, data.milestones);
   const note = document.querySelector("[data-collaboration-access-note]");
-  if (note) note.textContent = data.canManage
-    ? "You can add milestones and update their progress. Changes are shared with everyone in this collaboration."
-    : "Milestones and project details are shared with everyone in this collaboration.";
+  if (note) note.textContent = data.canReview
+    ? "You can review submissions, request revisions, and verify approved contributions. Every decision is recorded."
+    : data.canSubmit
+      ? "Submit notes and HTTPS links against each deliverable. Business feedback and verification decisions will appear here."
+      : "Milestones, deliverables, and project progress are shared with this collaboration.";
+}
+
+function appendSafeHttpsLink(container, rawUrl, label) {
+  if (!rawUrl || typeof rawUrl !== "string") return;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return;
+    const link = document.createElement("a");
+    link.className = "text-link collaboration-submission-link";
+    link.href = parsed.toString();
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = label;
+    container.append(link);
+  } catch {
+    // Do not render malformed or unsafe submitted links.
+  }
+}
+
+function makeCollaborationActionButton(label, variant, handler) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn " + variant;
+  button.textContent = label;
+  button.onclick = handler;
+  return button;
+}
+
+function makeContributionVerificationPanel(contribution, data) {
+  const panel = document.createElement("div");
+  panel.className = "contribution-verification-panel";
+  const status = document.createElement("span");
+  status.className = "status";
+  status.textContent = "Contribution: " + titleCase(contribution.status);
+  panel.append(status);
+
+  if (data.canVerify && ["submitted", "under_review", "challenged"].includes(contribution.status)) {
+    const notesLabel = document.createElement("label");
+    const notes = document.createElement("textarea");
+    notes.id = "verification-notes-" + contribution.id;
+    notesLabel.htmlFor = notes.id;
+    notesLabel.textContent = "Verification notes";
+    notes.className = "field textarea contribution-verification-notes";
+    notes.rows = 2;
+    notes.maxLength = 1000;
+    notes.placeholder = "Optional for verification; required for clarification or dispute.";
+    panel.append(notesLabel, notes);
+    const actions = document.createElement("div");
+    actions.className = "application-actions";
+    actions.append(
+      makeCollaborationActionButton("Verify contribution", "btn-primary", () =>
+        void recordContributionVerification(contribution, "verified", notes, actions, data.collaboration.id)
+      ),
+      makeCollaborationActionButton("Request clarification", "btn-secondary", () =>
+        void recordContributionVerification(contribution, "needs_clarification", notes, actions, data.collaboration.id)
+      ),
+      makeCollaborationActionButton("Dispute", "btn-secondary", () =>
+        void recordContributionVerification(contribution, "disputed", notes, actions, data.collaboration.id)
+      ),
+    );
+    panel.append(actions);
+  } else if (contribution.status === "verified" && contribution.verified_at) {
+    const verified = document.createElement("p");
+    verified.className = "prototype-note";
+    verified.textContent = "Verified " + formatWorkspaceDate(contribution.verified_at);
+    panel.append(verified);
+  }
+  return panel;
+}
+
+function makeCollaborationSubmissionCard(submission, data) {
+  const card = document.createElement("article");
+  card.className = "collaboration-submission-card";
+  const header = document.createElement("div");
+  header.className = "application-card-head";
+  const identity = document.createElement("div");
+  const heading = document.createElement("h4");
+  heading.textContent = "Version " + submission.version;
+  const member = data.members.find((item) => item.id === submission.submitted_by);
+  const profile = relatedRecord(member?.profile);
+  const author = document.createElement("p");
+  author.className = "business";
+  author.textContent = (profile?.display_name || (profile?.username ? "@" + profile.username : "Collaborator")) +
+    " · Submitted " + formatWorkspaceDate(submission.submitted_at);
+  identity.append(heading, author);
+  const status = document.createElement("span");
+  status.className = "status";
+  status.textContent = titleCase(submission.status);
+  header.append(identity, status);
+  card.append(header);
+
+  if (submission.submission_text) {
+    const notes = document.createElement("p");
+    notes.className = "submission-notes";
+    notes.textContent = submission.submission_text;
+    card.append(notes);
+  }
+  appendSafeHttpsLink(card, submission.external_url, "Open submitted work ↗");
+  (Array.isArray(submission.file_urls) ? submission.file_urls : []).forEach((url, index) =>
+    appendSafeHttpsLink(card, url, "Open file link " + (index + 1) + " ↗")
+  );
+
+  const feedback = data.reviews.filter((review) => review.submission_id === submission.id);
+  feedback.forEach((review) => {
+    if (!review.feedback) return;
+    const reviewNote = document.createElement("div");
+    reviewNote.className = "submission-review-note";
+    const label = document.createElement("strong");
+    label.textContent = titleCase(review.decision) + " · " + formatWorkspaceDate(review.created_at);
+    const message = document.createElement("p");
+    message.textContent = review.feedback;
+    reviewNote.append(label, message);
+    card.append(reviewNote);
+  });
+
+  const contribution = data.contributions.find((item) => item.submission_id === submission.id);
+  if (contribution) card.append(makeContributionVerificationPanel(contribution, data));
+
+  if (data.canReview && submission.status === "submitted") {
+    const review = document.createElement("section");
+    review.className = "submission-review-controls";
+    const label = document.createElement("label");
+    const feedbackInput = document.createElement("textarea");
+    feedbackInput.id = "review-feedback-" + submission.id;
+    label.htmlFor = feedbackInput.id;
+    label.textContent = "Review feedback";
+    feedbackInput.className = "field textarea submission-review-feedback";
+    feedbackInput.rows = 3;
+    feedbackInput.maxLength = 2000;
+    feedbackInput.placeholder = "Give actionable feedback. Required for revisions and rejection.";
+    review.append(label, feedbackInput);
+    const actions = document.createElement("div");
+    actions.className = "application-actions";
+    actions.append(
+      makeCollaborationActionButton("Approve", "btn-primary", () =>
+        void submitCollaborationReview(submission, "approved", feedbackInput, actions, data.collaboration.id)
+      ),
+      makeCollaborationActionButton("Request revision", "btn-secondary", () =>
+        void submitCollaborationReview(submission, "revision_requested", feedbackInput, actions, data.collaboration.id)
+      ),
+      makeCollaborationActionButton("Reject", "btn-secondary", () =>
+        void submitCollaborationReview(submission, "rejected", feedbackInput, actions, data.collaboration.id)
+      ),
+    );
+    review.append(actions);
+    card.append(review);
+  }
+  return card;
+}
+
+function makeCollaborationDeliverableCard(deliverable, data) {
+  const card = document.createElement("article");
+  card.className = "panel collaboration-deliverable-card";
+  const header = document.createElement("div");
+  header.className = "application-card-head";
+  const title = document.createElement("h3");
+  title.textContent = deliverable.title || "Deliverable";
+  const status = document.createElement("span");
+  status.className = "status";
+  status.textContent = titleCase(deliverable.status);
+  header.append(title, status);
+  card.append(header);
+
+  if (deliverable.description) {
+    const description = document.createElement("p");
+    description.className = "business";
+    description.textContent = deliverable.description;
+    card.append(description);
+  }
+  const criteria = Array.isArray(deliverable.acceptance_criteria) ? deliverable.acceptance_criteria : [];
+  if (criteria.length) {
+    const criteriaLabel = document.createElement("strong");
+    criteriaLabel.className = "collaboration-criteria-label";
+    criteriaLabel.textContent = "Acceptance criteria";
+    const criteriaList = document.createElement("ul");
+    criteriaList.className = "collaboration-criteria";
+    criteria.forEach((criterion) => {
+      const item = document.createElement("li");
+      item.textContent = typeof criterion === "string"
+        ? criterion
+        : criterion?.title || criterion?.description || "Acceptance criterion";
+      criteriaList.append(item);
+    });
+    card.append(criteriaLabel, criteriaList);
+  }
+
+  const submissions = data.submissions
+    .filter((submission) => submission.deliverable_id === deliverable.id)
+    .sort((a, b) => Number(b.version) - Number(a.version));
+  if (submissions.length) {
+    const submissionsLabel = document.createElement("h4");
+    submissionsLabel.className = "collaboration-section-label";
+    submissionsLabel.textContent = "Submission history";
+    card.append(submissionsLabel);
+    card.append(...submissions.map((submission) => makeCollaborationSubmissionCard(submission, data)));
+  } else if (data.canReview && deliverable.status === "submitted") {
+    const waiting = document.createElement("p");
+    waiting.className = "prototype-note";
+    waiting.textContent = "A team member submitted work. It isn't visible to this reviewer account.";
+    card.append(waiting);
+  }
+
+  const canStartOrRevise = data.canSubmit &&
+    ["pending", "in_progress", "revision_requested"].includes(deliverable.status);
+  if (canStartOrRevise) {
+    const form = document.createElement("form");
+    form.className = "deliverable-submission-form";
+    const label = document.createElement("h4");
+    label.textContent = deliverable.status === "revision_requested" ? "Submit a revision" : "Submit your work";
+    const notesLabel = document.createElement("label");
+    const notes = document.createElement("textarea");
+    notes.id = "submission-notes-" + deliverable.id;
+    notesLabel.htmlFor = notes.id;
+    notesLabel.textContent = "Work notes";
+    notes.className = "field textarea";
+    notes.name = "submission_text";
+    notes.rows = 3;
+    notes.maxLength = 4000;
+    notes.placeholder = "Describe what you completed, key decisions, or anything the reviewer should know.";
+    const urlLabel = document.createElement("label");
+    const url = document.createElement("input");
+    url.id = "submission-url-" + deliverable.id;
+    urlLabel.htmlFor = url.id;
+    urlLabel.textContent = "Link to your work (HTTPS, optional)";
+    url.className = "field";
+    url.name = "external_url";
+    url.type = "url";
+    url.placeholder = "https://";
+    const fileLabel = document.createElement("label");
+    const files = document.createElement("textarea");
+    files.id = "submission-files-" + deliverable.id;
+    fileLabel.htmlFor = files.id;
+    fileLabel.textContent = "Links to files (HTTPS, one per line; up to five)";
+    files.className = "field textarea";
+    files.name = "file_urls";
+    files.rows = 2;
+    files.placeholder = "https://…";
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "btn btn-primary";
+    submit.textContent = deliverable.status === "revision_requested" ? "Submit revision" : "Submit deliverable";
+    form.append(label, notesLabel, notes, urlLabel, url, fileLabel, files, submit);
+    form.onsubmit = (event) => void submitCollaborationDeliverable(event, deliverable, data, form);
+    card.append(form);
+  } else if (data.canSubmit && deliverable.status === "submitted") {
+    const waiting = document.createElement("p");
+    waiting.className = "prototype-note";
+    waiting.textContent = "This deliverable has been submitted and is awaiting business review.";
+    card.append(waiting);
+  } else if (data.canSubmit && ["approved", "rejected"].includes(deliverable.status)) {
+    const finalState = document.createElement("p");
+    finalState.className = "prototype-note";
+    finalState.textContent = deliverable.status === "approved"
+      ? "This deliverable was approved. Its contribution record will show separately whether it has been verified."
+      : "This deliverable has a final rejection decision.";
+    card.append(finalState);
+  }
+  return card;
+}
+
+async function submitCollaborationDeliverable(event, deliverable, data, form) {
+  event.preventDefault();
+  if (!form?.reportValidity() || !data.myMembership?.id) return;
+  const submit = form.querySelector('[type="submit"]');
+  const notes = String(form.elements.submission_text.value || "").trim();
+  const externalUrl = String(form.elements.external_url.value || "").trim();
+  const fileUrls = String(form.elements.file_urls.value || "")
+    .split(/\r?\n/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (!notes && !externalUrl && !fileUrls.length) {
+    toast("Add work notes or at least one HTTPS link before submitting.");
+    return;
+  }
+  const safeHttps = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch { return false; }
+  };
+  if ((externalUrl && !safeHttps(externalUrl)) || fileUrls.some((url) => !safeHttps(url)) || fileUrls.length > 5) {
+    toast("Use valid HTTPS links only, with no more than five file links.");
+    return;
+  }
+  submit.disabled = true;
+  submit.textContent = "Submitting…";
+  try {
+    const { data: inserted, error } = await supabase.from("submissions").insert({
+      deliverable_id: deliverable.id,
+      submitted_by: data.myMembership.id,
+      collaboration_id: data.collaboration.id,
+      submission_text: notes || null,
+      external_url: externalUrl || null,
+      file_urls: fileUrls,
+    }).select("id, version, status").single();
+    if (error) throw error;
+    if (!inserted?.id) throw new Error("The submission wasn't confirmed. Refresh the collaboration and check the history.");
+    await refreshCollaborationWorkspace(data.collaboration.id);
+    toast("Deliverable submitted for review.");
+  } catch (error) {
+    console.error("Unable to submit collaboration deliverable:", error);
+    toast(error?.message || "We couldn't submit this deliverable. Please try again.");
+    if (submit.isConnected) {
+      submit.disabled = false;
+      submit.textContent = deliverable.status === "revision_requested" ? "Submit revision" : "Submit deliverable";
+    }
+  }
+}
+
+async function submitCollaborationReview(submission, decision, feedbackInput, actions, collaborationId) {
+  const feedback = String(feedbackInput.value || "").trim();
+  if (["revision_requested", "rejected"].includes(decision) && feedback.length < 8) {
+    toast("Add at least eight characters of actionable feedback for this decision.");
+    feedbackInput.focus();
+    return;
+  }
+  const buttons = [...actions.querySelectorAll("button")];
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const { data, error } = await supabase.from("submission_reviews").insert({
+      submission_id: submission.id,
+      reviewer_id: currentUser.id,
+      decision,
+      feedback: feedback || null,
+    }).select("id").single();
+    if (error) throw error;
+    if (!data?.id) throw new Error("The review wasn't confirmed. Refresh the workspace and check the submission.");
+    await refreshCollaborationWorkspace(collaborationId);
+    toast(decision === "approved" ? "Submission approved. A contribution record was created." :
+      decision === "revision_requested" ? "Revision requested and feedback sent to the contributor." :
+      "Submission rejected.");
+  } catch (error) {
+    console.error("Unable to review collaboration submission:", error);
+    toast(error?.message || "We couldn't record this review. Please try again.");
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+async function recordContributionVerification(contribution, decision, notesInput, actions, collaborationId) {
+  const notes = String(notesInput.value || "").trim();
+  if (["needs_clarification", "disputed"].includes(decision) && notes.length < 8) {
+    toast("Add at least eight characters explaining the clarification or dispute.");
+    notesInput.focus();
+    return;
+  }
+  const buttons = [...actions.querySelectorAll("button")];
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const { data, error } = await supabase.from("contribution_verifications").insert({
+      contribution_id: contribution.id,
+      verified_by: currentUser.id,
+      decision,
+      notes: notes || null,
+    }).select("id").single();
+    if (error) throw error;
+    if (!data?.id) throw new Error("The verification decision wasn't confirmed. Refresh and check the contribution.");
+    await refreshCollaborationWorkspace(collaborationId);
+    toast(decision === "verified" ? "Contribution verified." :
+      decision === "needs_clarification" ? "Clarification requested." : "Contribution marked as disputed.");
+  } catch (error) {
+    console.error("Unable to verify contribution:", error);
+    toast(error?.message || "We couldn't record the verification. Please try again.");
+    buttons.forEach((button) => { button.disabled = false; });
+  }
 }
 
 async function refreshCollaborationWorkspace(collaborationId) {
@@ -2310,6 +2732,8 @@ function setAuthMode(mode) {
   }
   if (modeSwitch) modeSwitch.hidden = mode === "recovery";
   if (forgotPassword) forgotPassword.hidden = mode !== "signin";
+  const socialOptions = document.querySelector("#authSocialOptions");
+  if (socialOptions) socialOptions.hidden = mode === "recovery";
 }
 function setAuthNotice(message, kind = "info") {
   const notice = document.querySelector("#authNotice");
@@ -2339,11 +2763,15 @@ async function ensureProfileExists(user) {
     throw new Error("Your account could not be identified. Please sign in again.");
   }
 
+  const oauthContext = readPendingOAuthContext();
   const displayName =
     user.user_metadata?.display_name ||
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name ||
     user.email?.split("@")[0] ||
     "New member";
   const preferredAccountType =
+    oauthContext?.role === "Business" ||
     user.user_metadata?.preferred_account_type === "Business"
       ? "Business"
       : "Talent";
@@ -2422,6 +2850,7 @@ function navigateAfterAuthentication(user = currentUser) {
   if (!onboardingRequired) postAuthRoute = null;
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
+  if (!onboardingRequired) sessionStorage.removeItem("dbble-oauth-context");
   history.replaceState(null, "", destination);
   render();
 }
@@ -2436,6 +2865,7 @@ async function signOutCurrentUser() {
   currentBusiness = null;
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
+  sessionStorage.removeItem("dbble-oauth-context");
   history.replaceState(null, "", "#home");
   render();
 
@@ -2445,6 +2875,83 @@ async function signOutCurrentUser() {
   }
   toast("You have been signed out on this device.");
 }
+const SOCIAL_AUTH_PROVIDERS = new Set([
+  "google",
+  "apple",
+  "linkedin_oidc",
+  "azure",
+  "github",
+  "discord",
+]);
+
+function readPendingOAuthContext() {
+  const raw = sessionStorage.getItem("dbble-oauth-context");
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    const age = Date.now() - Number(value.createdAt);
+    if (!Number.isFinite(age) || age < 0 || age > 15 * 60 * 1000) {
+      sessionStorage.removeItem("dbble-oauth-context");
+      return null;
+    }
+    const route = typeof value.route === "string" ? value.route : "";
+    const role = value.role === "Business" ? "Business" : "Talent";
+    return { route: isSafePostAuthRoute(route) ? route : "#talent", role };
+  } catch {
+    sessionStorage.removeItem("dbble-oauth-context");
+    return null;
+  }
+}
+
+function isSafePostAuthRoute(route) {
+  return ["#talent", "#business", "#marketplace"].includes(route) ||
+    /^#collaboration\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(route) ||
+    /^#project\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(route);
+}
+
+async function startSocialSignIn(provider, button) {
+  if (!SOCIAL_AUTH_PROVIDERS.has(provider) || !button) return;
+  const selectedRole = document.querySelector('#authSignupFields input[name="role"]:checked')?.value;
+  const role = selectedRole === "Business" ? "Business" :
+    currentProfile?.account_type === "Business" ? "Business" : "Talent";
+  const routeCandidate = postAuthRoute || (isSafePostAuthRoute(location.hash) ? location.hash : "");
+  const route = isSafePostAuthRoute(routeCandidate) ? routeCandidate :
+    role === "Business" ? "#business" : "#talent";
+  sessionStorage.setItem("dbble-oauth-context", JSON.stringify({
+    provider,
+    role,
+    route,
+    createdAt: Date.now(),
+  }));
+  postAuthRoute = route;
+
+  const socialButtons = [...document.querySelectorAll("[data-oauth-provider]")];
+  socialButtons.forEach((item) => { item.disabled = true; });
+  const previousText = button.textContent;
+  button.textContent = "Redirecting…";
+  setAuthNotice("Redirecting to your identity provider…", "info");
+
+  try {
+    const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: redirectTo.toString() },
+    });
+    if (error) throw error;
+  } catch (error) {
+    console.error("DBBLE social sign-in failed:", error);
+    sessionStorage.removeItem("dbble-oauth-context");
+    postAuthRoute = null;
+    setAuthNotice(
+      error?.message ||
+        "This sign-in provider isn't configured yet. Please use email or choose another provider.",
+      "error",
+    );
+    socialButtons.forEach((item) => { item.disabled = false; });
+    if (button.isConnected) button.textContent = previousText;
+  }
+}
+
 function initializeAuthRoute() {
   const authForm = document.querySelector("#authForm");
   const signedInPanel = document.querySelector("#authSignedIn");
@@ -2515,6 +3022,7 @@ function initializeAuthRoute() {
         navigateAfterAuthentication(currentUser);
         toast("Your password has been updated.");
       } else if (authMode === "signup") {
+        sessionStorage.removeItem("dbble-oauth-context");
         const displayName = String(values.get("name") || "").trim();
         const preferredAccountType = String(values.get("role") || "Talent");
         const emailRedirectTo = new URL(
@@ -2547,6 +3055,7 @@ function initializeAuthRoute() {
           setAuthMode("signin");
         }
       } else {
+        sessionStorage.removeItem("dbble-oauth-context");
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -2747,8 +3256,9 @@ function initializeOnboardingRoute() {
       }
 
       currentProfile = savedProfile;
-      const destination = postAuthRoute || preferredWorkspaceRoute();
+      const destination = postAuthRoute || readPendingOAuthContext()?.route || preferredWorkspaceRoute();
       postAuthRoute = null;
+      sessionStorage.removeItem("dbble-oauth-context");
       history.replaceState(null, "", destination);
       render();
       toast(isBusiness ? "Your business profile is ready." : "Your talent profile is ready.");
@@ -2827,6 +3337,13 @@ function handleDocumentClick(event) {
   if (signOutButton) {
     event.preventDefault();
     void signOutCurrentUser();
+    return;
+  }
+
+  const oauthButton = target.closest("[data-oauth-provider]");
+  if (oauthButton) {
+    event.preventDefault();
+    void startSocialSignIn(oauthButton.dataset.oauthProvider, oauthButton);
     return;
   }
 
@@ -3127,6 +3644,8 @@ async function initializeApplication() {
   if (["#talent", "#business"].includes(requestedRoute)) {
     postAuthRoute = requestedRoute;
   }
+  const pendingOAuthContext = readPendingOAuthContext();
+  if (pendingOAuthContext?.route) postAuthRoute = pendingOAuthContext.route;
 
   supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
@@ -3175,6 +3694,16 @@ async function initializeApplication() {
   authStateReady = true;
 
   await loadProjects();
+  if (currentUser && pendingOAuthContext) {
+    const destination = profileOnboardingRequired()
+      ? "#onboarding"
+      : postAuthRoute || pendingOAuthContext.route || preferredWorkspaceRoute();
+    history.replaceState(null, "", destination);
+    if (!profileOnboardingRequired()) {
+      postAuthRoute = null;
+      sessionStorage.removeItem("dbble-oauth-context");
+    }
+  }
   render(location.hash === "#home-how" ? "home-how" : null);
 }
 function initializeWhenDomReady() {

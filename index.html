@@ -635,13 +635,13 @@
                 <button class="btn btn-primary" type="submit">Add milestone</button>
               </form>
             </section>
-          </div>
-          <aside class="collaboration-sidebar">
-            <section class="panel">
-              <span class="eyebrow">Original project brief</span>
-              <h2>Deliverables</h2>
+            <section class="collaboration-deliverables-section">
+              <span class="eyebrow">Project output</span>
+              <h2>Deliverables &amp; submissions</h2>
               <div data-collaboration-deliverables></div>
             </section>
+          </div>
+          <aside class="collaboration-sidebar">
             <section class="panel">
               <span class="eyebrow">People</span>
               <h2>Team</h2>
@@ -702,6 +702,27 @@
             <button id="authForgotPassword" class="text-link auth-mode-toggle auth-forgot-password" type="button" hidden>Forgot password?</button>
             <button id="authSubmitBtn" class="btn btn-primary auth-submit" type="submit">Create account</button>
             <p id="authNotice" class="form-notice" role="status" aria-live="polite" hidden></p>
+            <div id="authSocialOptions" class="auth-social-options">
+              <div class="auth-social-divider"><span>Or continue with</span></div>
+              <div class="auth-social-primary">
+                <button class="btn btn-social btn-social-primary" type="button" data-oauth-provider="google">Google</button>
+                <button class="btn btn-social btn-social-primary" type="button" data-oauth-provider="apple">Apple</button>
+              </div>
+              <details class="auth-more-options">
+                <summary>Other sign-in options</summary>
+                <div class="auth-social-secondary">
+                  <button class="btn btn-social" type="button" data-oauth-provider="linkedin_oidc">LinkedIn</button>
+                  <button class="btn btn-social" type="button" data-oauth-provider="azure">Microsoft</button>
+                  <button class="btn btn-social" type="button" data-oauth-provider="github">GitHub</button>
+                  <button class="btn btn-social" type="button" data-oauth-provider="discord">Discord</button>
+                  <button class="btn btn-social" type="button" disabled aria-describedby="cleverProviderNote">Clever <span>Setup required</span></button>
+                  <button class="btn btn-social" type="button" disabled aria-describedby="canvasProviderNote">Canvas <span>Setup required</span></button>
+                </div>
+                <p id="cleverProviderNote" class="provider-setup-note">Clever requires an approved OAuth/OIDC app and provider credentials.</p>
+                <p id="canvasProviderNote" class="provider-setup-note">Canvas requires an institution-issued developer key and a secure server-side OAuth exchange.</p>
+              </details>
+              <p class="provider-setup-note">Social sign-in requires provider credentials and callback settings in Supabase Auth. Email and password remain available.</p>
+            </div>
           </form>
           <div id="authSignedIn" class="auth-signed-in" hidden>
             <p class="form-notice" role="status">
