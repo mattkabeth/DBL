@@ -849,7 +849,7 @@ function initializeAuthRoute() {
   const signedInPanel = document.querySelector("#authSignedIn");
   if (!authForm || !signedInPanel) return;
 
-  if (currentUser) {
+  if (currentUser && !passwordRecoveryPending) {
     showSignedInAuthPanel();
     return;
   }
