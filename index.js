@@ -7,6 +7,8 @@ let projectsLoadError = null;
 let currentUser = null;
 let currentProfile = null;
 let currentBusiness = null;
+let talentWorkspaceData = { userId: null, loaded: false, loading: null, error: null, applications: [], memberships: [] };
+let businessWorkspaceData = { userId: null, businessId: null, loaded: false, loading: null, error: null, projects: [], applications: [], applicants: [], membership: null };
 let postAuthRoute = null;
 let authMode = "signup";
 let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") === "true";
@@ -708,6 +710,467 @@ function handleTabKeydown(event, tabs) {
   tabs[nextIndex].focus();
   tabs[nextIndex].click();
 }
+
+function relatedRecord(value) {
+  return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
+
+function formatWorkspaceDate(value) {
+  if (!value) return "Date not set";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date not set";
+  return date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function makeWorkspaceRow(title, details, status) {
+  const row = document.createElement("article");
+  row.className = "milestone";
+  const information = document.createElement("div");
+  const heading = document.createElement("b");
+  heading.textContent = title || "Untitled record";
+  information.append(heading);
+
+  if (details) {
+    const detail = document.createElement("p");
+    detail.className = "business";
+    detail.textContent = details;
+    information.append(detail);
+  }
+
+  const stateLabel = document.createElement("span");
+  stateLabel.className = "status";
+  stateLabel.textContent = titleCase(status || "Not specified");
+  row.append(information, stateLabel);
+  return row;
+}
+
+function renderWorkspaceRows(list, records, emptyMessage) {
+  if (!list) return;
+  list.replaceChildren();
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "prototype-note";
+    empty.textContent = emptyMessage;
+    list.append(empty);
+    return;
+  }
+  list.append(...records);
+}
+
+function setWorkspaceSummary(content, message) {
+  const summary = content.querySelector("[data-workspace-summary]");
+  if (summary) summary.textContent = message;
+}
+
+function renderWorkspaceLoadState(content, message) {
+  const list = content.querySelector("[data-workspace-list]");
+  if (!list) return;
+  const loading = document.createElement("p");
+  loading.className = "prototype-note";
+  loading.setAttribute("role", "status");
+  loading.textContent = message;
+  list.replaceChildren(loading);
+}
+
+async function loadTalentWorkspaceData() {
+  const userId = currentUser?.id;
+  if (!userId) throw new Error("Your signed-in account could not be identified.");
+  if (talentWorkspaceData.userId === userId && talentWorkspaceData.loaded) return;
+  if (talentWorkspaceData.userId === userId && talentWorkspaceData.loading) {
+    return talentWorkspaceData.loading;
+  }
+
+  talentWorkspaceData = {
+    userId,
+    loaded: false,
+    loading: null,
+    error: null,
+    applications: [],
+    memberships: [],
+  };
+
+  const pending = (async () => {
+    const [applicationsResult, membershipsResult] = await Promise.all([
+      supabase
+        .from("applications")
+        .select(`
+          id, project_id, status, cover_message, created_at, reviewed_at,
+          project:projects!applications_project_id_fkey(
+            id, title, category, status,
+            business:businesses!projects_business_id_fkey(name)
+          )
+        `)
+        .eq("applicant_id", userId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("collaboration_members")
+        .select(`
+          id, role, status, joined_at,
+          collaboration:collaborations!collaboration_members_collaboration_id_fkey(
+            id, status, started_at, completed_at,
+            project:projects!collaborations_project_id_fkey(title, category),
+            business:businesses!collaborations_business_id_fkey(name)
+          )
+        `)
+        .eq("user_id", userId)
+        .order("joined_at", { ascending: false }),
+    ]);
+
+    if (applicationsResult.error) throw applicationsResult.error;
+    if (membershipsResult.error) throw membershipsResult.error;
+
+    talentWorkspaceData.applications = applicationsResult.data ?? [];
+    talentWorkspaceData.memberships = membershipsResult.data ?? [];
+    talentWorkspaceData.loaded = true;
+  })();
+
+  talentWorkspaceData.loading = pending;
+  try {
+    await pending;
+  } catch (error) {
+    talentWorkspaceData.error = error;
+    throw error;
+  } finally {
+    talentWorkspaceData.loading = null;
+  }
+}
+
+function renderTalentWorkspaceTab(tabName, content) {
+  if (tabName === "profile") {
+    const profileName = content.querySelector("#talentProfileName");
+    const profileBio = content.querySelector("#talentProfileBio");
+    const skillRow = content.querySelector("#talentProfileSkills");
+    if (profileName) profileName.textContent = currentProfile?.display_name || "Your profile";
+    if (profileBio) {
+      profileBio.textContent =
+        currentProfile?.bio || "Add a short introduction to tell businesses what you are interested in.";
+    }
+    if (skillRow) {
+      skillRow.replaceChildren(
+        ...(currentProfile?.skills || []).map((skill) => {
+          const chip = document.createElement("span");
+          chip.className = "skill";
+          chip.textContent = skill;
+          return chip;
+        }),
+      );
+      if (!currentProfile?.skills?.length) {
+        const empty = document.createElement("span");
+        empty.className = "prototype-note";
+        empty.textContent = "No skills added yet.";
+        skillRow.append(empty);
+      }
+    }
+    const portfolioSummary = content.querySelector("[data-profile-summary]");
+    if (portfolioSummary) {
+      portfolioSummary.textContent = "Your profile, bio, and skills are saved to your DBBLE account.";
+    }
+    return;
+  }
+
+  const list = content.querySelector("[data-workspace-list]");
+  if (talentWorkspaceData.error) {
+    renderWorkspaceRows(list, [], "Workspace data couldn't be loaded. Refresh the page and try again.");
+    setWorkspaceSummary(content, "Live workspace data is temporarily unavailable.");
+    return;
+  }
+  if (!talentWorkspaceData.loaded) {
+    renderWorkspaceLoadState(content, "Loading your workspace…");
+    return;
+  }
+
+  const memberships = talentWorkspaceData.memberships
+    .map((membership) => ({
+      membership,
+      collaboration: relatedRecord(membership.collaboration),
+    }))
+    .filter(({ membership, collaboration }) =>
+      collaboration &&
+      membership.status !== "removed" &&
+      collaboration.status !== "cancelled" &&
+      collaboration.status !== "disputed",
+    );
+
+  if (tabName === "active") {
+    const active = memberships.filter(({ membership, collaboration }) =>
+      collaboration.status === "active" &&
+      ["active", "invited"].includes(membership.status),
+    );
+    renderWorkspaceRows(
+      list,
+      active.map(({ membership, collaboration }) => {
+        const project = relatedRecord(collaboration.project);
+        const business = relatedRecord(collaboration.business);
+        return makeWorkspaceRow(
+          project?.title || "Project details unavailable",
+          [
+            business?.name || "Business details unavailable",
+            "Joined " + formatWorkspaceDate(membership.joined_at),
+            "Role: " + titleCase(membership.role),
+          ].join(" · "),
+          membership.status === "invited" ? "Invited" : collaboration.status,
+        );
+      }),
+      "You don't have any active collaborations yet.",
+    );
+    setWorkspaceSummary(
+      content,
+      active.length + " active collaboration" + (active.length === 1 ? "" : "s") + " are connected to your account.",
+    );
+    return;
+  }
+
+  if (tabName === "applications") {
+    const applications = talentWorkspaceData.applications;
+    renderWorkspaceRows(
+      list,
+      applications.map((application) => {
+        const project = relatedRecord(application.project);
+        const business = relatedRecord(project?.business);
+        return makeWorkspaceRow(
+          project?.title || "Project details unavailable",
+          [
+            business?.name || "Business",
+            "Applied " + formatWorkspaceDate(application.created_at),
+          ].join(" · "),
+          application.status,
+        );
+      }),
+      "You haven't submitted any project applications yet.",
+    );
+    setWorkspaceSummary(
+      content,
+      applications.length + " application" + (applications.length === 1 ? "" : "s") + " on your account.",
+    );
+    return;
+  }
+
+  if (tabName === "completed") {
+    const completed = memberships.filter(({ membership, collaboration }) =>
+      collaboration.status === "completed" || membership.status === "completed",
+    );
+    renderWorkspaceRows(
+      list,
+      completed.map(({ membership, collaboration }) => {
+        const project = relatedRecord(collaboration.project);
+        const business = relatedRecord(collaboration.business);
+        return makeWorkspaceRow(
+          project?.title || "Completed project",
+          [
+            business?.name || "Business",
+            "Started " + formatWorkspaceDate(collaboration.started_at),
+            collaboration.completed_at
+              ? "Completed " + formatWorkspaceDate(collaboration.completed_at)
+              : null,
+          ].filter(Boolean).join(" · "),
+          "Completed",
+        );
+      }),
+      "Completed collaborations will appear here after a project is closed out.",
+    );
+    setWorkspaceSummary(
+      content,
+      completed.length + " completed collaboration" + (completed.length === 1 ? "" : "s") + ".",
+    );
+  }
+}
+
+async function loadBusinessWorkspaceData() {
+  const userId = currentUser?.id;
+  const businessId = currentBusiness?.id;
+  if (!userId || !businessId) {
+    throw new Error("Your business workspace could not be identified.");
+  }
+  if (
+    businessWorkspaceData.userId === userId &&
+    businessWorkspaceData.businessId === businessId &&
+    businessWorkspaceData.loaded
+  ) return;
+  if (
+    businessWorkspaceData.userId === userId &&
+    businessWorkspaceData.businessId === businessId &&
+    businessWorkspaceData.loading
+  ) return businessWorkspaceData.loading;
+
+  businessWorkspaceData = {
+    userId,
+    businessId,
+    loaded: false,
+    loading: null,
+    error: null,
+    projects: [],
+    applications: [],
+    applicants: [],
+    membership: null,
+  };
+
+  const pending = (async () => {
+    const [projectsResult, membershipResult] = await Promise.all([
+      supabase
+        .from("projects")
+        .select("id, title, status, category, opportunity_type, compensation_type, created_at, application_deadline")
+        .eq("business_id", businessId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("business_members")
+        .select("id, user_id, role, joined_at")
+        .eq("business_id", businessId)
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
+
+    if (projectsResult.error) throw projectsResult.error;
+    if (membershipResult.error) throw membershipResult.error;
+
+    businessWorkspaceData.projects = projectsResult.data ?? [];
+    businessWorkspaceData.membership = membershipResult.data ?? null;
+
+    const projectIds = businessWorkspaceData.projects.map((project) => project.id);
+    if (!projectIds.length) {
+      businessWorkspaceData.applications = [];
+      businessWorkspaceData.applicants = [];
+      businessWorkspaceData.loaded = true;
+      return;
+    }
+
+    const { data: applications, error: applicationsError } = await supabase
+      .from("applications")
+      .select("id, project_id, applicant_id, status, cover_message, proposed_approach, created_at, reviewed_at")
+      .in("project_id", projectIds)
+      .order("created_at", { ascending: false });
+    if (applicationsError) throw applicationsError;
+
+    businessWorkspaceData.applications = applications ?? [];
+    const applicantIds = [...new Set((applications ?? []).map((application) => application.applicant_id))];
+    if (applicantIds.length) {
+      const { data: applicants, error: applicantsError } = await supabase
+        .from("profiles")
+        .select("id, display_name, username, bio, skills, avatar_url")
+        .in("id", applicantIds);
+      if (applicantsError) throw applicantsError;
+      businessWorkspaceData.applicants = applicants ?? [];
+    } else {
+      businessWorkspaceData.applicants = [];
+    }
+
+    businessWorkspaceData.loaded = true;
+  })();
+
+  businessWorkspaceData.loading = pending;
+  try {
+    await pending;
+  } catch (error) {
+    businessWorkspaceData.error = error;
+    throw error;
+  } finally {
+    businessWorkspaceData.loading = null;
+  }
+}
+
+function renderBusinessWorkspaceTab(tabName, content) {
+  const list = content.querySelector("[data-workspace-list]");
+  if (businessWorkspaceData.error) {
+    renderWorkspaceRows(list, [], "Business data couldn't be loaded. Refresh the page and try again.");
+    setWorkspaceSummary(content, "Live business workspace data is temporarily unavailable.");
+    return;
+  }
+  if (!businessWorkspaceData.loaded) {
+    renderWorkspaceLoadState(content, "Loading your business workspace…");
+    return;
+  }
+
+  if (tabName === "published") {
+    const applicationsByProject = new Map();
+    businessWorkspaceData.applications.forEach((application) => {
+      applicationsByProject.set(
+        application.project_id,
+        (applicationsByProject.get(application.project_id) ?? 0) + 1,
+      );
+    });
+    const projects = businessWorkspaceData.projects;
+    renderWorkspaceRows(
+      list,
+      projects.map((project) => {
+        const applicationCount = applicationsByProject.get(project.id) ?? 0;
+        return makeWorkspaceRow(
+          project.title,
+          [
+            project.category || "Uncategorized",
+            titleCase(project.opportunity_type),
+            applicationCount + " application" + (applicationCount === 1 ? "" : "s"),
+            "Created " + formatWorkspaceDate(project.created_at),
+          ].join(" · "),
+          project.status,
+        );
+      }),
+      "This business doesn't have any projects yet. Use the preview button to review the project form; publishing is not enabled here yet.",
+    );
+    setWorkspaceSummary(
+      content,
+      projects.length + " project" + (projects.length === 1 ? "" : "s") + " · " +
+      businessWorkspaceData.applications.length + " application" +
+      (businessWorkspaceData.applications.length === 1 ? "" : "s") + ".",
+    );
+    return;
+  }
+
+  if (tabName === "applications") {
+    const projectById = new Map(
+      businessWorkspaceData.projects.map((project) => [project.id, project]),
+    );
+    const applicantById = new Map(
+      businessWorkspaceData.applicants.map((applicant) => [applicant.id, applicant]),
+    );
+    renderWorkspaceRows(
+      list,
+      businessWorkspaceData.applications.map((application) => {
+        const project = projectById.get(application.project_id);
+        const applicant = applicantById.get(application.applicant_id);
+        const applicantName = applicant?.display_name ||
+          (applicant?.username ? "@" + applicant.username : "Applicant");
+        const detail = [
+          project?.title || "Project",
+          "Applied " + formatWorkspaceDate(application.created_at),
+          application.cover_message || application.proposed_approach || null,
+        ].filter(Boolean).join(" · ");
+        return makeWorkspaceRow(applicantName, detail, application.status);
+      }),
+      "No applications have been submitted to this business's projects yet.",
+    );
+    setWorkspaceSummary(
+      content,
+      businessWorkspaceData.applications.length + " application" +
+      (businessWorkspaceData.applications.length === 1 ? "" : "s") + " across your projects.",
+    );
+    return;
+  }
+
+  if (tabName === "team") {
+    const membership = businessWorkspaceData.membership;
+    renderWorkspaceRows(
+      list,
+      membership
+        ? [
+            makeWorkspaceRow(
+              "Your account",
+              "Joined " + formatWorkspaceDate(membership.joined_at),
+              membership.role,
+            ),
+          ]
+        : [],
+      "No membership record was found for your account in this business.",
+    );
+    setWorkspaceSummary(
+      content,
+      "This view shows your own membership and role. A shared team directory and invitations are not enabled yet.",
+    );
+  }
+}
+
 function initializeTalentRoute() {
   const content = document.querySelector("#workspaceContent");
   const name = document.querySelector("#talentWorkspaceName");
@@ -715,7 +1178,7 @@ function initializeTalentRoute() {
   if (name) name.textContent = currentProfile?.display_name || "Talent workspace";
   if (summary) {
     summary.textContent =
-      currentProfile?.bio || "Your profile and project activity live here.";
+      currentProfile?.bio || "Your DBBLE profile and project activity.";
   }
 
   const tabs = [...document.querySelectorAll("[data-workspace-tab]")];
@@ -725,39 +1188,41 @@ function initializeTalentRoute() {
     completed: "workspace-completed-template",
     profile: "workspace-profile-template",
   };
+  let selectedTab = tabs[0];
   const showTab = (tab) => {
+    selectedTab = tab;
+    const tabName = tab.dataset.workspaceTab;
     setSelectedTab(tab, tabs, content);
-    swapPanel(content, templates[tab.dataset.workspaceTab]);
-    if (tab.dataset.workspaceTab === "profile") {
-      const profileName = content.querySelector("#talentProfileName");
-      const profileBio = content.querySelector("#talentProfileBio");
-      const skillRow = content.querySelector("#talentProfileSkills");
-      if (profileName) profileName.textContent = currentProfile?.display_name || "Your profile";
-      if (profileBio) profileBio.textContent = currentProfile?.bio || "Add a short introduction to tell businesses what you are interested in.";
-      if (skillRow) {
-        skillRow.replaceChildren(
-          ...(currentProfile?.skills || []).map((skill) => {
-            const chip = document.createElement("span");
-            chip.className = "skill";
-            chip.textContent = skill;
-            return chip;
-          }),
-        );
-        if (!currentProfile?.skills?.length) {
-          const empty = document.createElement("span");
-          empty.className = "prototype-note";
-          empty.textContent = "No skills added yet.";
-          skillRow.append(empty);
-        }
-      }
+    swapPanel(content, templates[tabName]);
+
+    if (tabName === "profile") {
+      renderTalentWorkspaceTab(tabName, content);
+      return;
     }
+
+    renderWorkspaceLoadState(content, "Loading your workspace…");
+    loadTalentWorkspaceData()
+      .then(() => {
+        if (activeRoute === "#talent" && selectedTab === tab) {
+          renderTalentWorkspaceTab(tabName, content);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load talent workspace data:", error);
+        if (activeRoute === "#talent" && selectedTab === tab) {
+          talentWorkspaceData.error = error;
+          renderTalentWorkspaceTab(tabName, content);
+        }
+      });
   };
+
   tabs.forEach((tab) => {
     tab.onclick = () => showTab(tab);
     tab.onkeydown = (event) => handleTabKeydown(event, tabs);
   });
   showTab(tabs[0]);
 }
+
 function initializeBusinessRoute() {
   const content = document.querySelector("#businessWorkspaceContent");
   const heading = document.querySelector("#businessWorkspaceName");
@@ -767,7 +1232,7 @@ function initializeBusinessRoute() {
     summary.textContent =
       currentBusiness?.description ||
       currentBusiness?.website_url ||
-      "Manage your business profile and projects.";
+      "Manage projects, applicants, and business details.";
   }
 
   const tabs = [...document.querySelectorAll("[data-business-tab]")];
@@ -776,18 +1241,38 @@ function initializeBusinessRoute() {
     applications: "business-applications-template",
     team: "business-team-template",
   };
+  let selectedTab = tabs[0];
   const showTab = (tab) => {
+    selectedTab = tab;
+    const tabName = tab.dataset.businessTab;
     setSelectedTab(tab, tabs, content);
-    swapPanel(content, templates[tab.dataset.businessTab]);
+    swapPanel(content, templates[tabName]);
     const newButton = content.querySelector("#newProjectBtn");
     if (newButton) newButton.onclick = openProjectModal;
+
+    renderWorkspaceLoadState(content, "Loading your business workspace…");
+    loadBusinessWorkspaceData()
+      .then(() => {
+        if (activeRoute === "#business" && selectedTab === tab) {
+          renderBusinessWorkspaceTab(tabName, content);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load business workspace data:", error);
+        if (activeRoute === "#business" && selectedTab === tab) {
+          businessWorkspaceData.error = error;
+          renderBusinessWorkspaceTab(tabName, content);
+        }
+      });
   };
+
   tabs.forEach((tab) => {
     tab.onclick = () => showTab(tab);
     tab.onkeydown = (event) => handleTabKeydown(event, tabs);
   });
   showTab(tabs[0]);
 }
+
 function setAuthMode(mode) {
   authMode = mode;
   const signupFields = document.querySelector("#authSignupFields");

@@ -475,7 +475,7 @@
             <span class="eyebrow">Talent Workspace</span>
             <h1 id="talentWorkspaceName">Talent workspace</h1>
             <p class="business" id="talentWorkspaceBio">
-              UI/UX Designer · Front-End Practitioner · City, ST
+              Your DBBLE profile and project activity.
             </p>
             <div
               class="workspace-tabs"
@@ -541,7 +541,7 @@
             <span class="eyebrow">Business Workspace</span>
             <h1 id="businessWorkspaceName">Business workspace</h1>
             <p class="business" id="businessWorkspaceDescription">
-              Verified business · Design and digital strategy
+              Manage projects, applicants, and business details.
             </p>
             <div
               class="workspace-tabs"
@@ -556,7 +556,7 @@
                 aria-controls="businessWorkspaceContent"
                 data-business-tab="published"
               >
-                Published Projects
+                Projects
               </button>
               <button
                 class="tab"
@@ -898,79 +898,37 @@
 
     <template id="workspace-active-template">
       <div class="panel">
-        <span class="eyebrow">Sample collaboration</span>
-        <h2>E-Commerce Website Refresh</h2>
-        <p class="business">Lorem Studio · Sample workspace content</p>
-        <h3>Deliverable checklist</h3>
-        <div class="milestone">
-          <span>01. Experience audit & wireframes</span
-          ><span class="status">Sample: approved</span>
-        </div>
-        <div class="milestone">
-          <span>02. Component direction</span
-          ><span class="status">Sample: in review</span>
-        </div>
-        <div class="milestone">
-          <span>03. Interactive prototype</span
-          ><span class="status">Sample: not started</span>
-        </div>
+        <span class="eyebrow">Your work</span>
+        <h2>Active collaborations</h2>
+        <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Progress</span>
-        <p class="prototype-note">
-          Progress and due dates are not connected to a live collaboration.
-        </p>
-        <button class="btn btn-primary submit-deliverable" type="button">
-          Submit deliverable
-        </button>
+        <span class="eyebrow">Workspace overview</span>
+        <p class="prototype-note" data-workspace-summary>Loading your collaboration activity…</p>
       </aside>
     </template>
 
     <template id="workspace-applications-template">
       <div class="panel">
-        <h2>Sample applications</h2>
-        <div class="milestone">
-          <div>
-            <b>Brand System for a Local Bakery</b><br /><span class="business"
-              >Example only · not submitted</span
-            >
-          </div>
-          <span class="status">Sample: under review</span>
-        </div>
-        <div class="milestone">
-          <div>
-            <b>Community Launch Campaign</b><br /><span class="business"
-              >Example only · not submitted</span
-            >
-          </div>
-          <span class="status">Sample: accepted</span>
-        </div>
+        <span class="eyebrow">Your applications</span>
+        <h2>Application history</h2>
+        <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Applications</span>
-        <p class="prototype-note">
-          Application status is not stored or connected to a business.
-        </p>
+        <span class="eyebrow">Status</span>
+        <p class="prototype-note" data-workspace-summary>Loading your application history…</p>
       </aside>
     </template>
 
     <template id="workspace-completed-template">
       <div class="panel">
-        <h2>Completed work & feedback</h2>
-        <div class="milestone">
-          <div>
-            <b>Local Restaurant Identity</b><br /><span class="business"
-              >Sample project · North & Grain</span
-            >
-          </div>
-          <span class="status">Sample entry</span>
-        </div>
+        <span class="eyebrow">Portfolio history</span>
+        <h2>Completed collaborations</h2>
+        <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Contribution verification</span>
-        <p class="prototype-note">
-          Verification and reputation are not available in this prototype.
-        </p>
+        <span class="eyebrow">Feedback and verification</span>
+        <p class="prototype-note" data-workspace-summary>Completed collaborations are read from your account. Contribution verification and feedback publishing are separate features.</p>
       </aside>
     </template>
 
@@ -983,65 +941,47 @@
         <div id="talentProfileSkills" class="skill-row"></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Portfolio</span>
-        <p class="prototype-note">
-          Verified contribution history is not connected yet.
-        </p>
+        <span class="eyebrow">Profile details</span>
+        <p class="prototype-note" data-profile-summary>Your profile, bio, and skills are saved to your DBBLE account.</p>
       </aside>
     </template>
 
     <template id="business-published-template">
       <div class="panel">
         <div class="card-top">
-          <h2>Sample published projects</h2>
-          <button class="btn btn-primary" id="newProjectBtn" type="button">
-            Preview a Project
-          </button>
+          <h2>Your projects</h2>
+          <button class="btn btn-primary" id="newProjectBtn" type="button">Preview a Project</button>
         </div>
-        <div class="milestone">
-          <div>
-            <b>E-Commerce Website Refresh</b><br /><span class="business"
-              >Sample listing · applicant information unavailable</span
-            >
-          </div>
-          <span class="status">Sample: open</span>
-        </div>
-        <div class="milestone">
-          <div>
-            <b>Mobile Checkout Audit</b><br /><span class="business"
-              >Example draft · not saved</span
-            >
-          </div>
-          <span class="status">Sample: draft</span>
-        </div>
+        <div data-workspace-list></div>
       </div>
       <aside class="panel">
-        <span class="eyebrow">Business metrics</span>
-        <p class="prototype-note">
-          Ratings and completed-project counts are not connected.
-        </p>
+        <span class="eyebrow">Project overview</span>
+        <p class="prototype-note" data-workspace-summary>Loading projects and application counts…</p>
       </aside>
     </template>
 
     <template id="business-applications-template">
-      <div class="panel workspace-unavailable">
-        <span class="eyebrow">Applications</span>
-        <h2>Unavailable in this prototype</h2>
-        <p class="prototype-note">
-          Applicant records and review actions are not connected. No
-          applications are available to review.
-        </p>
+      <div class="panel">
+        <span class="eyebrow">Talent pipeline</span>
+        <h2>Project applications</h2>
+        <div data-workspace-list></div>
       </div>
+      <aside class="panel">
+        <span class="eyebrow">Applications</span>
+        <p class="prototype-note" data-workspace-summary>Loading applications across your projects…</p>
+      </aside>
     </template>
 
     <template id="business-team-template">
-      <div class="panel workspace-unavailable">
-        <span class="eyebrow">Team</span>
-        <h2>Unavailable in this prototype</h2>
-        <p class="prototype-note">
-          Team membership and permissions are not connected.
-        </p>
+      <div class="panel">
+        <span class="eyebrow">Business access</span>
+        <h2>Your membership</h2>
+        <div data-workspace-list></div>
       </div>
+      <aside class="panel">
+        <span class="eyebrow">Team directory</span>
+        <p class="prototype-note" data-workspace-summary>A shared team directory and invitations are not enabled yet.</p>
+      </aside>
     </template>
 
     <template id="project-modal-template">
