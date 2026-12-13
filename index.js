@@ -794,15 +794,20 @@ function navigateAfterAuthentication(user = currentUser) {
   render();
 }
 async function signOutCurrentUser() {
-  const { error } = await supabase.auth.signOut();
-  if (error) {
-    toast("Sign out failed: " + error.message);
-    return;
-  }
+  // Sign out only this browser; don't revoke the user's other devices.
+  const { error } = await supabase.auth.signOut({ scope: "local" });
+
+  // Supabase clears the local session before attempting server-side revocation
+  // for local-scope sign-out, so update the UI even when revocation reports an error.
   postAuthRoute = null;
   history.replaceState(null, "", "#home");
   render();
-  toast("You have been signed out.");
+
+  if (error) {
+    toast("Signed out on this device, but server-side revocation could not be confirmed.");
+    return;
+  }
+  toast("You have been signed out on this device.");
 }
 function initializeAuthRoute() {
   const authForm = document.querySelector("#authForm");
