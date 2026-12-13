@@ -65,6 +65,7 @@ function mapProjectRecord(row) {
 
   return {
     id: row.id,
+    businessId: row.business_id,
     title: row.title,
     description: row.description || "",
     deliverables: Array.isArray(row.deliverables) ? row.deliverables : [],
@@ -96,6 +97,7 @@ async function loadProjects() {
     .from("projects")
     .select(`
       id,
+      business_id,
       title,
       description,
       deliverables,
@@ -936,16 +938,212 @@ function initializeMarketplaceRoute() {
   });
   renderGrid();
 }
+
+function setProjectApplicationNotice(message, kind = "info") {
+  const notice = document.querySelector("#applyNotice");
+  if (!notice) return;
+  notice.textContent = message;
+  notice.dataset.state = kind;
+  notice.hidden = false;
+}
+
+function setProjectApplicationFormEnabled(form, enabled) {
+  if (!form) return;
+  form.querySelectorAll("input, textarea, button").forEach((field) => {
+    field.disabled = !enabled;
+  });
+}
+
+async function loadCurrentProjectApplication(projectId, form) {
+  const submit = form?.querySelector('[type="submit"]');
+  if (!currentUser?.id || !form) return;
+
+  if (currentProfile?.account_type !== "Talent") {
+    setProjectApplicationFormEnabled(form, false);
+    setProjectApplicationNotice(
+      "Applications are available to Talent accounts. Business accounts cannot apply to projects.",
+      "info",
+    );
+    return;
+  }
+
+  if (submit) submit.disabled = true;
+  const { data, error } = await supabase
+    .from("applications")
+    .select("id, status, created_at")
+    .eq("project_id", projectId)
+    .eq("applicant_id", currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Unable to check existing project application:", error);
+    if (submit) submit.disabled = false;
+    setProjectApplicationNotice(
+      "We couldn't check your application status. Refresh the page before submitting.",
+      "error",
+    );
+    return;
+  }
+
+  if (data) {
+    setProjectApplicationFormEnabled(form, false);
+    if (submit) submit.textContent = "Already applied";
+    setProjectApplicationNotice(
+      "You've already applied to this project. Current status: " +
+        titleCase(data.status) +
+        ".",
+      data.status === "rejected" ? "error" : "success",
+    );
+    return;
+  }
+
+  if (submit) submit.disabled = false;
+  setProjectApplicationNotice(
+    "Your portfolio URL and short pitch will be shared with the business reviewing this application.",
+    "info",
+  );
+}
+
+async function submitProjectApplication(event, route, project) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('[type="submit"]');
+
+  if (!currentUser?.id) {
+    postAuthRoute = route;
+    history.replaceState(null, "", "#auth");
+    render();
+    toast("Sign in or create a Talent account to apply.");
+    return;
+  }
+
+  if (profileOnboardingRequired()) {
+    postAuthRoute = route;
+    history.replaceState(null, "", "#onboarding");
+    render();
+    return;
+  }
+
+  if (!form.reportValidity()) return;
+
+  if (currentProfile?.account_type !== "Talent") {
+    setProjectApplicationNotice(
+      "Only Talent accounts can apply to projects. Your business account has not been changed.",
+      "error",
+    );
+    return;
+  }
+
+  if (currentBusiness?.id && currentBusiness.id === project.businessId) {
+    setProjectApplicationNotice(
+      "You can't apply to a project posted by your own business.",
+      "error",
+    );
+    return;
+  }
+
+  if (project.status !== "Open") {
+    setProjectApplicationNotice(
+      "This project is no longer accepting applications.",
+      "error",
+    );
+    return;
+  }
+
+  const portfolioUrl = form.querySelector("#portfolio").value.trim();
+  const proposedApproach = form.querySelector("#pitch").value.trim();
+  let parsedPortfolioUrl;
+  try {
+    parsedPortfolioUrl = new URL(portfolioUrl);
+  } catch {
+    setProjectApplicationNotice("Enter a valid portfolio URL.", "error");
+    return;
+  }
+  if (!["http:", "https:"].includes(parsedPortfolioUrl.protocol)) {
+    setProjectApplicationNotice("Portfolio links must use http or https.", "error");
+    return;
+  }
+
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = "Submitting…";
+  }
+  setProjectApplicationNotice("Submitting your application…", "info");
+
+  try {
+    const { data, error } = await supabase
+      .from("applications")
+      .insert({
+        project_id: project.id,
+        applicant_id: currentUser.id,
+        portfolio_url: parsedPortfolioUrl.toString(),
+        proposed_approach: proposedApproach,
+      })
+      .select("id, status, created_at")
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        setProjectApplicationFormEnabled(form, false);
+        if (submit) submit.textContent = "Already applied";
+        setProjectApplicationNotice(
+          "You've already applied to this project. Your existing application was not duplicated.",
+          "success",
+        );
+        return;
+      }
+      throw error;
+    }
+
+    talentWorkspaceData.loaded = false;
+    talentWorkspaceData.error = null;
+    setProjectApplicationFormEnabled(form, false);
+    if (submit) submit.textContent = "Application submitted";
+    setProjectApplicationNotice(
+      "Application submitted successfully. You can track its status in your Talent workspace.",
+      "success",
+    );
+    toast("Your project application was submitted.");
+    return data;
+  } catch (error) {
+    console.error("Unable to submit DBBLE project application:", error);
+    setProjectApplicationNotice(
+      error?.message || "We couldn't submit your application. Please try again.",
+      "error",
+    );
+  } finally {
+    if (submit?.isConnected && !submit.disabled) {
+      submit.textContent = "Submit Application";
+    } else if (submit?.isConnected && form.querySelector("#applyNotice")?.dataset.state === "error") {
+      submit.disabled = false;
+      submit.textContent = "Submit Application";
+    }
+  }
+}
+
 function initializeProjectRoute(route) {
-  populateProjectDetail(route.split("/")[1]);
+  const projectId = route.split("/")[1];
+  const project = projects.find((item) => item.id === projectId);
+  populateProjectDetail(projectId);
   const apply = document.querySelector("#applyForm");
+  const submit = apply?.querySelector('[type="submit"]');
+  if (!apply) return;
+
   apply.onsubmit = (event) => {
-    event.preventDefault();
-    const notice = document.querySelector("#applyNotice");
-    notice.textContent =
-      "Applications aren't available in this prototype. Nothing was sent or saved.";
-    notice.hidden = false;
+    void submitProjectApplication(event, route, project);
   };
+
+  if (!currentUser) {
+    if (submit) submit.disabled = false;
+    setProjectApplicationNotice(
+      "Sign in with a Talent account to submit your application.",
+      "info",
+    );
+    return;
+  }
+
+  if (submit) submit.disabled = true;
+  void loadCurrentProjectApplication(projectId, apply);
 }
 function setSelectedTab(tab, tabs, panel) {
   tabs.forEach((item) => {
@@ -1057,7 +1255,7 @@ async function loadTalentWorkspaceData() {
       supabase
         .from("applications")
         .select(`
-          id, project_id, status, cover_message, created_at, reviewed_at,
+          id, project_id, portfolio_url, status, cover_message, proposed_approach, created_at, reviewed_at,
           project:projects!applications_project_id_fkey(
             id, title, category, status,
             business:businesses!projects_business_id_fkey(name)
@@ -1190,14 +1388,32 @@ function renderTalentWorkspaceTab(tabName, content) {
       applications.map((application) => {
         const project = relatedRecord(application.project);
         const business = relatedRecord(project?.business);
-        return makeWorkspaceRow(
+        const row = makeWorkspaceRow(
           project?.title || "Project details unavailable",
           [
             business?.name || "Business",
             "Applied " + formatWorkspaceDate(application.created_at),
-          ].join(" · "),
+            application.proposed_approach || application.cover_message || null,
+          ].filter(Boolean).join(" · "),
           application.status,
         );
+        if (application.portfolio_url) {
+          try {
+            const portfolioUrl = new URL(application.portfolio_url);
+            if (["http:", "https:"].includes(portfolioUrl.protocol)) {
+              const link = document.createElement("a");
+              link.className = "text-link";
+              link.href = portfolioUrl.toString();
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = "View submitted portfolio ↗";
+              row.append(link);
+            }
+          } catch {
+            // Ignore malformed legacy portfolio URLs.
+          }
+        }
+        return row;
       }),
       "You haven't submitted any project applications yet.",
     );
@@ -1298,7 +1514,7 @@ async function loadBusinessWorkspaceData() {
 
     const { data: applications, error: applicationsError } = await supabase
       .from("applications")
-      .select("id, project_id, applicant_id, status, cover_message, proposed_approach, created_at, reviewed_at")
+      .select("id, project_id, applicant_id, portfolio_url, status, cover_message, proposed_approach, created_at, reviewed_at")
       .in("project_id", projectIds)
       .order("created_at", { ascending: false });
     if (applicationsError) throw applicationsError;
@@ -1327,6 +1543,217 @@ async function loadBusinessWorkspaceData() {
     throw error;
   } finally {
     businessWorkspaceData.loading = null;
+  }
+}
+
+
+function makeBusinessApplicationCard(application, project, applicant, canReview) {
+  const card = document.createElement("article");
+  card.className = "panel application-card";
+
+  const header = document.createElement("div");
+  header.className = "application-card-head";
+  const identity = document.createElement("div");
+  const heading = document.createElement("h3");
+  heading.textContent =
+    applicant?.display_name ||
+    (applicant?.username ? "@" + applicant.username : "Applicant");
+  identity.append(heading);
+
+  const projectLine = document.createElement("p");
+  projectLine.className = "business";
+  projectLine.textContent =
+    (project?.title || "Project") +
+    " · Applied " + formatWorkspaceDate(application.created_at);
+  identity.append(projectLine);
+
+  const status = document.createElement("span");
+  status.className = "status application-status";
+  status.textContent = titleCase(application.status);
+  header.append(identity, status);
+  card.append(header);
+
+  if (applicant?.bio) {
+    const bio = document.createElement("p");
+    bio.textContent = applicant.bio;
+    card.append(bio);
+  }
+
+  const approach = application.proposed_approach || application.cover_message;
+  if (approach) {
+    const approachBlock = document.createElement("div");
+    approachBlock.className = "application-approach";
+    const label = document.createElement("b");
+    label.textContent = "Application pitch";
+    const text = document.createElement("p");
+    text.textContent = approach;
+    approachBlock.append(label, text);
+    card.append(approachBlock);
+  }
+
+  if (application.portfolio_url) {
+    try {
+      const portfolioUrl = new URL(application.portfolio_url);
+      if (["http:", "https:"].includes(portfolioUrl.protocol)) {
+        const portfolio = document.createElement("a");
+        portfolio.className = "text-link application-portfolio";
+        portfolio.href = portfolioUrl.toString();
+        portfolio.target = "_blank";
+        portfolio.rel = "noopener noreferrer";
+        portfolio.textContent = "View portfolio ↗";
+        card.append(portfolio);
+      }
+    } catch {
+      // Ignore malformed legacy portfolio URLs rather than rendering unsafe links.
+    }
+  }
+
+  if (Array.isArray(applicant?.skills) && applicant.skills.length) {
+    const skills = document.createElement("div");
+    skills.className = "skill-row application-skills";
+    applicant.skills.slice(0, 12).forEach((skill) => {
+      const chip = document.createElement("span");
+      chip.className = "skill";
+      chip.textContent = skill;
+      skills.append(chip);
+    });
+    card.append(skills);
+  }
+
+  if (canReview && ["pending", "reviewing"].includes(application.status)) {
+    const actions = document.createElement("div");
+    actions.className = "application-actions";
+    const projectCanAccept = project?.status === "published";
+
+    if (application.status === "pending" && projectCanAccept) {
+      const reviewButton = document.createElement("button");
+      reviewButton.type = "button";
+      reviewButton.className = "btn btn-secondary";
+      reviewButton.textContent = "Mark reviewing";
+      reviewButton.onclick = () =>
+        void handleBusinessApplicationDecision(application, "reviewing", card);
+      actions.append(reviewButton);
+    }
+
+    const rejectButton = document.createElement("button");
+    rejectButton.type = "button";
+    rejectButton.className = "btn btn-secondary";
+    rejectButton.textContent = "Reject";
+    rejectButton.onclick = () =>
+      void handleBusinessApplicationDecision(application, "rejected", card);
+    actions.append(rejectButton);
+
+    if (projectCanAccept) {
+      const acceptButton = document.createElement("button");
+      acceptButton.type = "button";
+      acceptButton.className = "btn btn-primary";
+      acceptButton.textContent = "Accept";
+      acceptButton.onclick = () =>
+        void handleBusinessApplicationDecision(application, "accepted", card);
+      actions.append(acceptButton);
+    } else {
+      const closedNote = document.createElement("p");
+      closedNote.className = "prototype-note";
+      closedNote.textContent = "This project is closed. New collaborators cannot be accepted.";
+      actions.append(closedNote);
+    }
+
+    card.append(actions);
+  } else if (!canReview && ["pending", "reviewing"].includes(application.status)) {
+    const readOnly = document.createElement("p");
+    readOnly.className = "prototype-note";
+    readOnly.textContent = "Your business membership is read-only for application decisions.";
+    card.append(readOnly);
+  } else {
+    const reviewed = document.createElement("p");
+    reviewed.className = "prototype-note";
+    reviewed.textContent = application.reviewed_at
+      ? "Reviewed " + formatWorkspaceDate(application.reviewed_at)
+      : "This application is no longer awaiting review.";
+    card.append(reviewed);
+  }
+
+  return card;
+}
+
+async function handleBusinessApplicationDecision(application, decision, card) {
+  if (!currentUser?.id || !card) return;
+  const buttons = [...card.querySelectorAll("button")];
+  buttons.forEach((button) => {
+    button.disabled = true;
+    if (
+      (decision === "accepted" && button.textContent === "Accept") ||
+      (decision === "rejected" && button.textContent === "Reject") ||
+      (decision === "reviewing" && button.textContent === "Mark reviewing")
+    ) {
+      button.textContent = "Saving…";
+    }
+  });
+
+  try {
+    const { data, error } = await supabase
+      .from("applications")
+      .update({ status: decision })
+      .eq("id", application.id)
+      .in("status", ["pending", "reviewing"])
+      .select("id, status")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      throw new Error("This application has already changed. Refresh the workspace and review its current status.");
+    }
+
+    if (decision === "accepted") {
+      const { data: membership, error: membershipError } = await supabase
+        .from("collaboration_members")
+        .select("collaboration_id")
+        .eq("source_application_id", application.id)
+        .eq("user_id", application.applicant_id)
+        .maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership?.collaboration_id) {
+        throw new Error("The application was updated but its collaboration membership could not be confirmed. Refresh the workspace before taking another action.");
+      }
+    }
+
+    businessWorkspaceData.loaded = false;
+    businessWorkspaceData.error = null;
+    businessWorkspaceData.loading = null;
+    await loadBusinessWorkspaceData();
+    if (decision === "accepted") {
+      await loadProjects();
+    }
+
+    const content = document.querySelector("#businessWorkspaceContent");
+    const selectedTab = content?.querySelector(
+      "[data-business-tab][aria-selected='true']",
+    );
+    if (activeRoute === "#business" && content && selectedTab) {
+      renderBusinessWorkspaceTab(selectedTab.dataset.businessTab, content);
+    }
+
+    if (decision === "accepted") {
+      toast("Application accepted. A collaboration and contributor membership were created.");
+    } else if (decision === "rejected") {
+      toast("Application rejected.");
+    } else {
+      toast("Application marked as reviewing.");
+    }
+    return data;
+  } catch (error) {
+    console.error("Unable to review DBBLE application:", error);
+    toast(error?.message || "We couldn't update this application. Please try again.");
+    buttons.forEach((button) => {
+      button.disabled = false;
+      if (button.textContent === "Saving…") {
+        button.textContent =
+          decision === "accepted"
+            ? "Accept"
+            : decision === "rejected"
+              ? "Reject"
+              : "Mark reviewing";
+      }
+    });
   }
 }
 
@@ -1384,26 +1811,31 @@ function renderBusinessWorkspaceTab(tabName, content) {
     const applicantById = new Map(
       businessWorkspaceData.applicants.map((applicant) => [applicant.id, applicant]),
     );
+    const reviewRoles = new Set(["owner", "admin", "project_manager", "reviewer"]);
+    const canReview = reviewRoles.has(businessWorkspaceData.membership?.role);
+    const applications = businessWorkspaceData.applications;
+
     renderWorkspaceRows(
       list,
-      businessWorkspaceData.applications.map((application) => {
-        const project = projectById.get(application.project_id);
-        const applicant = applicantById.get(application.applicant_id);
-        const applicantName = applicant?.display_name ||
-          (applicant?.username ? "@" + applicant.username : "Applicant");
-        const detail = [
-          project?.title || "Project",
-          "Applied " + formatWorkspaceDate(application.created_at),
-          application.cover_message || application.proposed_approach || null,
-        ].filter(Boolean).join(" · ");
-        return makeWorkspaceRow(applicantName, detail, application.status);
-      }),
+      applications.map((application) =>
+        makeBusinessApplicationCard(
+          application,
+          projectById.get(application.project_id),
+          applicantById.get(application.applicant_id),
+          canReview,
+        ),
+      ),
       "No applications have been submitted to this business's projects yet.",
     );
+
+    const pendingCount = applications.filter((application) =>
+      ["pending", "reviewing"].includes(application.status),
+    ).length;
     setWorkspaceSummary(
       content,
-      businessWorkspaceData.applications.length + " application" +
-      (businessWorkspaceData.applications.length === 1 ? "" : "s") + " across your projects.",
+      applications.length + " application" +
+        (applications.length === 1 ? "" : "s") +
+        " across your projects · " + pendingCount + " awaiting a decision.",
     );
     return;
   }
@@ -1695,10 +2127,11 @@ function showSignedInAuthPanel() {
   }
 }
 function navigateAfterAuthentication(user = currentUser) {
-  const destination = profileOnboardingRequired()
+  const onboardingRequired = profileOnboardingRequired();
+  const destination = onboardingRequired
     ? "#onboarding"
     : postAuthRoute || preferredWorkspaceRoute(user);
-  postAuthRoute = null;
+  if (!onboardingRequired) postAuthRoute = null;
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
   history.replaceState(null, "", destination);
@@ -2026,8 +2459,8 @@ function initializeOnboardingRoute() {
       }
 
       currentProfile = savedProfile;
+      const destination = postAuthRoute || preferredWorkspaceRoute();
       postAuthRoute = null;
-      const destination = preferredWorkspaceRoute();
       history.replaceState(null, "", destination);
       render();
       toast(isBusiness ? "Your business profile is ready." : "Your talent profile is ready.");

@@ -1956,3 +1956,52 @@ html[data-theme="dark"] .account-choice-radio:checked + label:hover:not(:active)
     padding-top: 36px;
   }
 }
+
+
+.application-card {
+  display: grid;
+  gap: 14px;
+  margin: 10px 0;
+}
+.application-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.application-card-head h3 {
+  margin: 0 0 5px;
+}
+.application-card-head .business {
+  margin: 0;
+}
+.application-status {
+  flex: 0 0 auto;
+}
+.application-approach p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.application-portfolio {
+  width: fit-content;
+}
+.application-skills {
+  margin-top: 0;
+}
+.application-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 520px) {
+  .application-card-head {
+    flex-direction: column;
+  }
+  .application-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
