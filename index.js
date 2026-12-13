@@ -7,6 +7,7 @@ let projectsLoadError = null;
 let currentUser = null;
 let postAuthRoute = null;
 let authMode = "signup";
+let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") === "true";
 let authStateReady = false;
 
 
@@ -725,29 +726,59 @@ function setAuthMode(mode) {
   const signupFields = document.querySelector("#authSignupFields");
   const nameInput = document.querySelector("#accountName");
   const passwordInput = document.querySelector("#accountPassword");
+  const passwordLabel = document.querySelector('label[for="accountPassword"]');
   const title = document.querySelector("#authFormTitle");
   const description = document.querySelector("#authFormDescription");
   const submit = document.querySelector("#authSubmitBtn");
   const prompt = document.querySelector("#authModePrompt");
   const toggle = document.querySelector("#authModeToggle");
+  const modeSwitch = document.querySelector(".auth-signin");
+  const forgotPassword = document.querySelector("#authForgotPassword");
 
   if (signupFields) signupFields.hidden = mode !== "signup";
   if (nameInput) nameInput.required = mode === "signup";
   if (passwordInput) {
     passwordInput.autocomplete =
-      mode === "signup" ? "new-password" : "current-password";
+      mode === "signin" ? "current-password" : "new-password";
   }
-  if (title) title.textContent = mode === "signup" ? "Create your account" : "Welcome back";
+  if (passwordLabel) {
+    passwordLabel.textContent = mode === "recovery" ? "New password" : "Password";
+  }
+  if (title) {
+    title.textContent =
+      mode === "signup"
+        ? "Create your account"
+        : mode === "recovery"
+          ? "Choose a new password"
+          : "Welcome back";
+  }
   if (description) {
     description.textContent =
       mode === "signup"
         ? "Create an account to start building your portfolio or posting real projects."
-        : "Sign in to continue to your DBBLE workspace.";
+        : mode === "recovery"
+          ? "Set a new password for your DBBLE account."
+          : "Sign in to continue to your DBBLE workspace.";
   }
-  if (submit) submit.textContent = mode === "signup" ? "Create account" : "Sign in";
-  if (prompt) prompt.textContent =
-    mode === "signup" ? "Already have an account?" : "New to DBBLE?";
-  if (toggle) toggle.textContent = mode === "signup" ? "Sign in" : "Create an account";
+  if (submit) {
+    submit.textContent =
+      mode === "signup"
+        ? "Create account"
+        : mode === "recovery"
+          ? "Update password"
+          : "Sign in";
+  }
+  if (prompt) {
+    prompt.textContent =
+      mode === "signup"
+        ? "Already have an account?"
+        : "New to DBBLE?";
+  }
+  if (toggle) {
+    toggle.textContent = mode === "signup" ? "Sign in" : "Create an account";
+  }
+  if (modeSwitch) modeSwitch.hidden = mode === "recovery";
+  if (forgotPassword) forgotPassword.hidden = mode !== "signin";
 }
 function setAuthNotice(message, kind = "info") {
   const notice = document.querySelector("#authNotice");
@@ -790,6 +821,8 @@ function showSignedInAuthPanel() {
 function navigateAfterAuthentication(user = currentUser) {
   const destination = postAuthRoute || preferredWorkspaceRoute(user);
   postAuthRoute = null;
+  passwordRecoveryPending = false;
+  sessionStorage.removeItem("dbble-password-recovery");
   history.replaceState(null, "", destination);
   render();
 }
@@ -800,6 +833,8 @@ async function signOutCurrentUser() {
   // Supabase clears the local session before attempting server-side revocation
   // for local-scope sign-out, so update the UI even when revocation reports an error.
   postAuthRoute = null;
+  passwordRecoveryPending = false;
+  sessionStorage.removeItem("dbble-password-recovery");
   history.replaceState(null, "", "#home");
   render();
 
@@ -822,8 +857,42 @@ function initializeAuthRoute() {
   authForm.hidden = false;
   signedInPanel.hidden = true;
   const toggle = document.querySelector("#authModeToggle");
+  const forgotPassword = document.querySelector("#authForgotPassword");
+  const emailInput = document.querySelector("#accountEmail");
   toggle.onclick = () => setAuthMode(authMode === "signup" ? "signin" : "signup");
-  setAuthMode("signup");
+  setAuthMode(passwordRecoveryPending ? "recovery" : "signup");
+
+  if (forgotPassword) {
+    forgotPassword.onclick = async () => {
+      const email = String(emailInput.value || "").trim().toLowerCase();
+      if (!emailInput.reportValidity()) return;
+
+      forgotPassword.disabled = true;
+      const notice = document.querySelector("#authNotice");
+      notice.hidden = true;
+
+      try {
+        const siteUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
+        const redirectTo = new URL("#auth", siteUrl).toString();
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo,
+        });
+        if (error) throw error;
+        setAuthNotice(
+          "If an account exists for that email address, a password reset link is on its way.",
+          "success",
+        );
+      } catch (error) {
+        console.error("DBBLE password reset request failed:", error);
+        setAuthNotice(
+          error?.message || "We couldn't send a reset link. Please try again.",
+          "error",
+        );
+      } finally {
+        if (forgotPassword.isConnected) forgotPassword.disabled = false;
+      }
+    };
+  }
 
   authForm.onsubmit = async (event) => {
     event.preventDefault();
@@ -838,7 +907,13 @@ function initializeAuthRoute() {
     submit.disabled = true;
 
     try {
-      if (authMode === "signup") {
+      if (authMode === "recovery") {
+        const { data, error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        currentUser = data.user || currentUser;
+        navigateAfterAuthentication(currentUser);
+        toast("Your password has been updated.");
+      } else if (authMode === "signup") {
         const displayName = String(values.get("name") || "").trim();
         const preferredAccountType = String(values.get("role") || "Talent");
         const emailRedirectTo = new URL(
@@ -1253,10 +1328,18 @@ async function initializeApplication() {
   currentUser = sessionData?.session?.user || null;
   authStateReady = true;
 
-  supabase.auth.onAuthStateChange((_event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
     currentUser = session?.user || null;
     updateAuthNavigation();
+
+    if (event === "PASSWORD_RECOVERY") {
+      passwordRecoveryPending = true;
+      sessionStorage.setItem("dbble-password-recovery", "true");
+      history.replaceState(null, "", "#auth");
+      render();
+      return;
+    }
 
     if (activeRoute === "#auth") initializeAuthRoute();
 
