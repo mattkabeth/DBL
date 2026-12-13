@@ -8,7 +8,7 @@ let currentUser = null;
 let currentProfile = null;
 let currentBusiness = null;
 let talentWorkspaceData = { userId: null, loaded: false, loading: null, error: null, applications: [], memberships: [] };
-let businessWorkspaceData = { userId: null, businessId: null, loaded: false, loading: null, error: null, projects: [], applications: [], applicants: [], membership: null };
+let businessWorkspaceData = { userId: null, businessId: null, loaded: false, loading: null, error: null, projects: [], applications: [], applicants: [], collaborations: [], membership: null };
 let postAuthRoute = null;
 let authMode = "signup";
 let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") === "true";
@@ -332,6 +332,14 @@ function profileOnboardingRequired() {
 }
 function routeFor(hash) {
   if (!hash || hash === "#home" || hash === "#home-how") return "#home";
+  if (hash.startsWith("#collaboration/")) {
+    const collaborationId = hash.slice("#collaboration/".length);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(collaborationId)) return "#not-found";
+    if (!currentUser) { postAuthRoute = hash; return "#auth"; }
+    if (profileOnboardingRequired()) { postAuthRoute = hash; return "#onboarding"; }
+    return hash;
+  }
+
   if (hash.startsWith("#project/")) {
     const projectId = hash.slice("#project/".length);
     return projects.some((project) => project.id === projectId)
@@ -367,6 +375,7 @@ function routeFor(hash) {
 }
 function templateForRoute(route) {
   if (route === "#marketplace") return "marketplace-template";
+  if (route.startsWith("#collaboration/")) return "collaboration-template";
   if (route.startsWith("#project/")) return "project-detail-template";
   if (route === "#talent") return "talent-template";
   if (route === "#business") return "business-template";
@@ -1205,6 +1214,15 @@ function makeWorkspaceRow(title, details, status) {
   return row;
 }
 
+function appendCollaborationLink(row, collaborationId) {
+  if (!row || !collaborationId) return;
+  const link = document.createElement("a");
+  link.className = "text-link collaboration-open-link";
+  link.href = "#collaboration/" + collaborationId;
+  link.textContent = "Open collaboration space →";
+  row.append(link);
+}
+
 function renderWorkspaceRows(list, records, emptyMessage) {
   if (!list) return;
   list.replaceChildren();
@@ -1362,7 +1380,7 @@ function renderTalentWorkspaceTab(tabName, content) {
       active.map(({ membership, collaboration }) => {
         const project = relatedRecord(collaboration.project);
         const business = relatedRecord(collaboration.business);
-        return makeWorkspaceRow(
+        const row = makeWorkspaceRow(
           project?.title || "Project details unavailable",
           [
             business?.name || "Business details unavailable",
@@ -1371,6 +1389,8 @@ function renderTalentWorkspaceTab(tabName, content) {
           ].join(" · "),
           membership.status === "invited" ? "Invited" : collaboration.status,
         );
+        appendCollaborationLink(row, collaboration.id);
+        return row;
       }),
       "You don't have any active collaborations yet.",
     );
@@ -1480,11 +1500,12 @@ async function loadBusinessWorkspaceData() {
     projects: [],
     applications: [],
     applicants: [],
+    collaborations: [],
     membership: null,
   };
 
   const pending = (async () => {
-    const [projectsResult, membershipResult] = await Promise.all([
+    const [projectsResult, membershipResult, collaborationsResult] = await Promise.all([
       supabase
         .from("projects")
         .select("id, title, status, category, opportunity_type, compensation_type, created_at, application_deadline")
@@ -1496,13 +1517,20 @@ async function loadBusinessWorkspaceData() {
         .eq("business_id", businessId)
         .eq("user_id", userId)
         .maybeSingle(),
+      supabase
+        .from("collaborations")
+        .select("id, status, started_at, project:projects!collaborations_project_id_fkey(title)")
+        .eq("business_id", businessId)
+        .order("started_at", { ascending: false }),
     ]);
 
     if (projectsResult.error) throw projectsResult.error;
     if (membershipResult.error) throw membershipResult.error;
+    if (collaborationsResult.error) throw collaborationsResult.error;
 
     businessWorkspaceData.projects = projectsResult.data ?? [];
     businessWorkspaceData.membership = membershipResult.data ?? null;
+    businessWorkspaceData.collaborations = collaborationsResult.data ?? [];
 
     const projectIds = businessWorkspaceData.projects.map((project) => project.id);
     if (!projectIds.length) {
@@ -1804,6 +1832,22 @@ function renderBusinessWorkspaceTab(tabName, content) {
     return;
   }
 
+  if (tabName === "collaborations") {
+    const records = businessWorkspaceData.collaborations ?? [];
+    renderWorkspaceRows(
+      list,
+      records.map((collaboration) => {
+        const project = relatedRecord(collaboration.project);
+        const row = makeWorkspaceRow(project?.title || "Project details unavailable", "Started " + formatWorkspaceDate(collaboration.started_at), collaboration.status);
+        appendCollaborationLink(row, collaboration.id);
+        return row;
+      }),
+      "Accepted applicants will appear here once a collaboration is created.",
+    );
+    setWorkspaceSummary(content, records.length + " collaboration" + (records.length === 1 ? "" : "s") + " across your business.");
+    return;
+  }
+
   if (tabName === "applications") {
     const projectById = new Map(
       businessWorkspaceData.projects.map((project) => [project.id, project]),
@@ -1860,6 +1904,249 @@ function renderBusinessWorkspaceTab(tabName, content) {
       "This view shows your own membership and role. A shared team directory and invitations are not enabled yet.",
     );
   }
+}
+
+async function loadCollaborationWorkspaceData(collaborationId) {
+  const [collaborationResult, membersResult, milestonesResult] = await Promise.all([
+    supabase.from("collaborations").select(
+      "id, project_id, business_id, status, started_at, completed_at, project:projects!collaborations_project_id_fkey(id, title, description, deliverables, acceptance_criteria), business:businesses!collaborations_business_id_fkey(id, name)"
+    ).eq("id", collaborationId).maybeSingle(),
+    supabase.from("collaboration_members").select(
+      "id, user_id, role, status, joined_at, profile:profiles!collaboration_members_user_id_fkey(display_name, username, avatar_url)"
+    ).eq("collaboration_id", collaborationId).order("joined_at", { ascending: true }),
+    supabase.from("milestones").select(
+      "id, title, description, status, due_date, completed_at, sort_order, created_at"
+    ).eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
+  ]);
+  if (collaborationResult.error) throw collaborationResult.error;
+  if (membersResult.error) throw membersResult.error;
+  if (milestonesResult.error) throw milestonesResult.error;
+  if (!collaborationResult.data) throw new Error("This collaboration space isn't available to your account.");
+
+  const collaboration = collaborationResult.data;
+  let businessRole = null;
+  if (currentBusiness?.id === collaboration.business_id) {
+    const { data, error } = await supabase.from("business_members").select("role")
+      .eq("business_id", collaboration.business_id).eq("user_id", currentUser.id).maybeSingle();
+    if (error) throw error;
+    businessRole = data?.role ?? null;
+  }
+  return {
+    collaboration, members: membersResult.data ?? [], milestones: milestonesResult.data ?? [],
+    businessRole,
+    canManage: collaboration.status === "active" && ["owner", "admin", "project_manager"].includes(businessRole),
+  };
+}
+
+function makeCollaborationMilestoneCard(milestone, canManage, collaborationId) {
+  const card = document.createElement("article");
+  card.className = "milestone collaboration-milestone";
+  const content = document.createElement("div");
+  content.className = "collaboration-milestone-content";
+  const title = document.createElement("h3");
+  title.textContent = milestone.title || "Untitled milestone";
+  content.append(title);
+  if (milestone.description) {
+    const description = document.createElement("p");
+    description.className = "business";
+    description.textContent = milestone.description;
+    content.append(description);
+  }
+  const due = document.createElement("p");
+  due.className = "collaboration-meta";
+  due.textContent = milestone.due_date ? "Due " + formatWorkspaceDate(milestone.due_date) : "No due date";
+  content.append(due);
+  const status = document.createElement("span");
+  status.className = "status";
+  status.textContent = titleCase(milestone.status);
+  card.append(content, status);
+  if (canManage && ["upcoming", "delayed", "in_progress"].includes(milestone.status)) {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "btn btn-secondary collaboration-milestone-action";
+    const nextStatus = milestone.status === "in_progress" ? "completed" : "in_progress";
+    action.textContent = nextStatus === "completed" ? "Mark complete" :
+      milestone.status === "delayed" ? "Resume milestone" : "Start milestone";
+    action.onclick = () => void updateCollaborationMilestone(collaborationId, milestone, nextStatus, action);
+    card.append(action);
+  }
+  return card;
+}
+
+function renderCollaborationWorkspace(data) {
+  const project = relatedRecord(data.collaboration.project);
+  const business = relatedRecord(data.collaboration.business);
+  const title = document.querySelector("[data-collaboration-title]");
+  const businessLine = document.querySelector("[data-collaboration-business]");
+  const status = document.querySelector("[data-collaboration-status]");
+  const milestonesList = document.querySelector("[data-collaboration-milestones]");
+  const deliverablesList = document.querySelector("[data-collaboration-deliverables]");
+  const teamList = document.querySelector("[data-collaboration-team]");
+  const manager = document.querySelector("#milestoneManager");
+  const form = document.querySelector("#milestoneForm");
+  const back = document.querySelector("[data-collaboration-back]");
+  if (title) title.textContent = project?.title || "Collaboration workspace";
+  if (businessLine) businessLine.textContent = (business?.name || "Business") + " · Started " + formatWorkspaceDate(data.collaboration.started_at);
+  if (status) status.textContent = titleCase(data.collaboration.status);
+  if (back) {
+    back.href = currentProfile?.account_type === "Business" ? "#business" : "#talent";
+    back.textContent = currentProfile?.account_type === "Business" ? "← Business workspace" : "← Talent workspace";
+  }
+
+  if (milestonesList) {
+    milestonesList.replaceChildren();
+    if (data.milestones.length) {
+      milestonesList.append(...data.milestones.map((item) => makeCollaborationMilestoneCard(item, data.canManage, data.collaboration.id)));
+    } else {
+      const empty = document.createElement("p");
+      empty.className = "prototype-note";
+      empty.textContent = data.canManage ? "No milestones yet. Add the first checkpoint for this collaboration." : "The business hasn't added milestones yet.";
+      milestonesList.append(empty);
+    }
+  }
+
+  if (deliverablesList) {
+    deliverablesList.replaceChildren();
+    const items = Array.isArray(project?.deliverables) ? project.deliverables : [];
+    if (items.length) {
+      items.forEach((item) => {
+        const line = document.createElement("div");
+        line.className = "collaboration-deliverable";
+        line.textContent = typeof item === "string" ? item : item?.title || item?.name || item?.description || "Project deliverable";
+        deliverablesList.append(line);
+      });
+    } else {
+      const empty = document.createElement("p");
+      empty.className = "prototype-note";
+      empty.textContent = "No deliverables were listed in the original project brief.";
+      deliverablesList.append(empty);
+    }
+  }
+
+  if (teamList) {
+    teamList.replaceChildren();
+    data.members.forEach((member) => {
+      const profile = relatedRecord(member.profile);
+      const row = document.createElement("div");
+      row.className = "collaboration-team-member";
+      const identity = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = profile?.display_name || (profile?.username ? "@" + profile.username : "Collaborator");
+      const details = document.createElement("p");
+      details.className = "business";
+      details.textContent = titleCase(member.role) + " · " + titleCase(member.status);
+      identity.append(name, details);
+      row.append(identity);
+      teamList.append(row);
+    });
+    if (!data.members.length) {
+      const empty = document.createElement("p");
+      empty.className = "prototype-note";
+      empty.textContent = "Team membership isn't available.";
+      teamList.append(empty);
+    }
+  }
+
+  if (manager) manager.hidden = !data.canManage;
+  if (form && data.canManage) form.onsubmit = (event) => void createCollaborationMilestone(event, data.collaboration.id, data.milestones);
+  const note = document.querySelector("[data-collaboration-access-note]");
+  if (note) note.textContent = data.canManage
+    ? "You can add milestones and update their progress. Changes are shared with everyone in this collaboration."
+    : "Milestones and project details are shared with everyone in this collaboration.";
+}
+
+async function refreshCollaborationWorkspace(collaborationId) {
+  const data = await loadCollaborationWorkspaceData(collaborationId);
+  renderCollaborationWorkspace(data);
+}
+
+async function createCollaborationMilestone(event, collaborationId, existingMilestones) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form?.reportValidity() || !currentUser?.id) return;
+  const titleInput = form.querySelector("#milestoneTitle");
+  const descriptionInput = form.querySelector("#milestoneDescription");
+  const dueInput = form.querySelector("#milestoneDueDate");
+  const submit = form.querySelector('[type="submit"]');
+  const title = titleInput.value.trim();
+  if (!title) return;
+  submit.disabled = true;
+  submit.textContent = "Adding…";
+  try {
+    const dueDate = dueInput.value ? new Date(dueInput.value + "T12:00:00").toISOString() : null;
+    const { error } = await supabase.from("milestones").insert({
+      collaboration_id: collaborationId, title,
+      description: descriptionInput.value.trim() || null,
+      due_date: dueDate,
+      sort_order: existingMilestones.reduce((max, item) => Math.max(max, Number(item.sort_order) || 0), -1) + 1,
+    });
+    if (error) throw error;
+    form.reset();
+    await refreshCollaborationWorkspace(collaborationId);
+    toast("Milestone added to the collaboration.");
+  } catch (error) {
+    console.error("Unable to create collaboration milestone:", error);
+    toast(error?.message || "We couldn't add that milestone. Please try again.");
+  } finally {
+    if (submit?.isConnected) { submit.disabled = false; submit.textContent = "Add milestone"; }
+  }
+}
+
+async function updateCollaborationMilestone(collaborationId, milestone, nextStatus, button) {
+  if (!button) return;
+  button.disabled = true;
+  const previousText = button.textContent;
+  button.textContent = "Saving…";
+  try {
+    const { data, error } = await supabase.from("milestones").update({ status: nextStatus })
+      .eq("id", milestone.id).eq("collaboration_id", collaborationId)
+      .select("id").single();
+    if (error) throw error;
+    if (!data?.id) throw new Error("The milestone wasn't updated. Refresh the workspace and try again.");
+    await refreshCollaborationWorkspace(collaborationId);
+    toast("Milestone updated.");
+  } catch (error) {
+    console.error("Unable to update collaboration milestone:", error);
+    toast(error?.message || "We couldn't update that milestone. Please try again.");
+    if (button.isConnected) { button.disabled = false; button.textContent = previousText; }
+  }
+}
+
+function initializeCollaborationRoute(route) {
+  const collaborationId = route.slice("#collaboration/".length);
+  const milestonesList = document.querySelector("[data-collaboration-milestones]");
+  const deliverablesList = document.querySelector("[data-collaboration-deliverables]");
+  const teamList = document.querySelector("[data-collaboration-team]");
+  const status = document.querySelector("[data-collaboration-status]");
+  const title = document.querySelector("[data-collaboration-title]");
+  if (title) title.textContent = "Loading collaboration…";
+  if (status) status.textContent = "Loading";
+  [milestonesList, deliverablesList, teamList].forEach((list) => {
+    if (!list) return;
+    const loading = document.createElement("p");
+    loading.className = "prototype-note";
+    loading.setAttribute("role", "status");
+    loading.textContent = "Loading shared project details…";
+    list.replaceChildren(loading);
+  });
+  loadCollaborationWorkspaceData(collaborationId).then((data) => {
+    if (activeRoute === route) renderCollaborationWorkspace(data);
+  }).catch((error) => {
+    console.error("Unable to load collaboration workspace:", error);
+    if (activeRoute !== route) return;
+    if (title) title.textContent = "Collaboration unavailable";
+    if (status) status.textContent = "Unavailable";
+    [milestonesList, deliverablesList, teamList].forEach((list) => {
+      if (!list) return;
+      const message = document.createElement("p");
+      message.className = "prototype-note";
+      message.setAttribute("role", "status");
+      message.textContent = error?.message || "This collaboration space couldn't be loaded for your account.";
+      list.replaceChildren(message);
+    });
+    const manager = document.querySelector("#milestoneManager");
+    if (manager) manager.hidden = true;
+  });
 }
 
 function initializeTalentRoute() {
@@ -1930,6 +2217,7 @@ function initializeBusinessRoute() {
   const templates = {
     published: "business-published-template",
     applications: "business-applications-template",
+    collaborations: "business-collaborations-template",
     team: "business-team-template",
   };
   let selectedTab = tabs[0];
@@ -2480,6 +2768,7 @@ function initializeActiveRoute(route) {
   if (route === "#home") initializeHomeRoute();
   else if (route === "#marketplace") initializeMarketplaceRoute();
   else if (route.startsWith("#project/")) initializeProjectRoute(route);
+  else if (route.startsWith("#collaboration/")) initializeCollaborationRoute(route);
   else if (route === "#talent") initializeTalentRoute();
   else if (route === "#business") initializeBusinessRoute();
   else if (route === "#onboarding") initializeOnboardingRoute();

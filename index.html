@@ -575,6 +575,16 @@
               </button>
               <button
                 class="tab"
+                id="business-tab-collaborations"
+                role="tab"
+                aria-selected="false"
+                aria-controls="businessWorkspaceContent"
+                data-business-tab="collaborations"
+              >
+                Collaborations
+              </button>
+              <button
+                class="tab"
                 id="business-tab-team"
                 role="tab"
                 aria-selected="false"
@@ -592,6 +602,57 @@
           role="tabpanel"
           aria-labelledby="business-tab-published"
         ></section>
+      </main>
+    </template>
+
+    <template id="collaboration-template">
+      <main class="container collaboration-page">
+        <div class="collaboration-toolbar">
+          <a class="text-link" href="#talent" data-collaboration-back>← Talent workspace</a>
+          <span class="status" data-collaboration-status>Loading</span>
+        </div>
+        <section class="collaboration-heading">
+          <span class="eyebrow">Shared project space</span>
+          <h1 data-collaboration-title>Loading collaboration…</h1>
+          <p class="business" data-collaboration-business></p>
+        </section>
+        <section class="collaboration-grid">
+          <div class="panel">
+            <span class="eyebrow">Project progress</span>
+            <h2>Milestones</h2>
+            <div data-collaboration-milestones></div>
+            <section id="milestoneManager" class="milestone-manager" hidden>
+              <span class="eyebrow">Business controls</span>
+              <h3>Add a milestone</h3>
+              <p class="prototype-note">Create a shared checkpoint for the team.</p>
+              <form id="milestoneForm" class="milestone-form">
+                <label for="milestoneTitle">Milestone title</label>
+                <input class="field" id="milestoneTitle" name="title" maxlength="120" required placeholder="e.g. Initial design review" />
+                <label for="milestoneDescription">Description (optional)</label>
+                <textarea class="field textarea" id="milestoneDescription" name="description" rows="3" maxlength="1000" placeholder="What should be accomplished?"></textarea>
+                <label for="milestoneDueDate">Due date (optional)</label>
+                <input class="field" id="milestoneDueDate" name="due_date" type="date" />
+                <button class="btn btn-primary" type="submit">Add milestone</button>
+              </form>
+            </section>
+          </div>
+          <aside class="collaboration-sidebar">
+            <section class="panel">
+              <span class="eyebrow">Original project brief</span>
+              <h2>Deliverables</h2>
+              <div data-collaboration-deliverables></div>
+            </section>
+            <section class="panel">
+              <span class="eyebrow">People</span>
+              <h2>Team</h2>
+              <div data-collaboration-team></div>
+            </section>
+            <section class="panel">
+              <span class="eyebrow">Workspace access</span>
+              <p class="prototype-note" data-collaboration-access-note>Shared collaboration details.</p>
+            </section>
+          </aside>
+        </section>
       </main>
     </template>
 
@@ -974,6 +1035,18 @@
       <aside class="panel">
         <span class="eyebrow">Applications</span>
         <p class="prototype-note" data-workspace-summary>Review applicant portfolios and pitches, then mark applications as reviewing, accept, or reject them.</p>
+      </aside>
+    </template>
+
+    <template id="business-collaborations-template">
+      <div class="panel">
+        <span class="eyebrow">Active project spaces</span>
+        <h2>Collaborations</h2>
+        <div data-workspace-list></div>
+      </div>
+      <aside class="panel">
+        <span class="eyebrow">Shared progress</span>
+        <p class="prototype-note" data-workspace-summary>Open a collaboration to review its team and milestones.</p>
       </aside>
     </template>
 
