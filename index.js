@@ -5,6 +5,8 @@ import darkHeroImage from "./assets/dbl-hero-dark.svg?url";
 let projects = [];
 let projectsLoadError = null;
 let currentUser = null;
+let currentProfile = null;
+let currentBusiness = null;
 let postAuthRoute = null;
 let authMode = "signup";
 let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") === "true";
@@ -256,6 +258,11 @@ function populateProjectDetail(id) {
     }),
   );
 }
+function profileOnboardingRequired() {
+  if (!currentUser) return false;
+  if (!currentProfile || !currentProfile.onboarding_completed_at) return true;
+  return currentProfile.account_type === "Business" && !currentBusiness;
+}
 function routeFor(hash) {
   if (!hash || hash === "#home" || hash === "#home-how") return "#home";
   if (hash.startsWith("#project/")) {
@@ -264,14 +271,28 @@ function routeFor(hash) {
       ? hash
       : "#not-found";
   }
-  if (["#talent", "#business"].includes(hash) && !currentUser) {
-    postAuthRoute = hash;
-    return "#auth";
+
+  if (["#talent", "#business"].includes(hash)) {
+    if (!currentUser) {
+      postAuthRoute = hash;
+      return "#auth";
+    }
+    if (profileOnboardingRequired()) {
+      postAuthRoute = hash;
+      return "#onboarding";
+    }
+    return preferredWorkspaceRoute();
   }
+
+  if (hash === "#onboarding") {
+    if (!currentUser) return "#auth";
+    return profileOnboardingRequired()
+      ? "#onboarding"
+      : preferredWorkspaceRoute();
+  }
+
   if (
-    ["#marketplace", "#talent", "#business", "#auth", "#accessibility"].includes(
-      hash,
-    )
+    ["#marketplace", "#auth", "#accessibility"].includes(hash)
   ) {
     return hash;
   }
@@ -282,6 +303,7 @@ function templateForRoute(route) {
   if (route.startsWith("#project/")) return "project-detail-template";
   if (route === "#talent") return "talent-template";
   if (route === "#business") return "business-template";
+  if (route === "#onboarding") return "onboarding-template";
   if (route === "#auth") return "auth-template";
   if (route === "#accessibility") return "accessibility-template";
   if (route === "#home") return "home-template";
@@ -376,18 +398,22 @@ function updateActiveNavigation(hash, route) {
     });
 }
 function preferredWorkspaceRoute(user = currentUser) {
-  // This metadata controls only the first landing destination, never access permissions.
-  return user?.user_metadata?.preferred_account_type === "Business"
-    ? "#business"
-    : "#talent";
+  // Account type is a profile preference; workspace permissions still come from RLS.
+  const accountType =
+    currentProfile?.account_type || user?.user_metadata?.preferred_account_type;
+  return accountType === "Business" ? "#business" : "#talent";
 }
 function updateAuthNavigation() {
   if (!app) return;
   const signedIn = Boolean(currentUser);
   const displayName =
+    currentProfile?.display_name ||
     currentUser?.user_metadata?.display_name ||
     currentUser?.email?.split("@")[0] ||
     "Account";
+  const accountHref = profileOnboardingRequired()
+    ? "#onboarding"
+    : preferredWorkspaceRoute();
   const desktopSignIn = app.querySelector(".sign-in");
   const desktopGetStarted = app.querySelector(".get-started");
   const desktopAccount = app.querySelector("#navAccountLink");
@@ -402,7 +428,7 @@ function updateAuthNavigation() {
   if (desktopAccount) {
     desktopAccount.hidden = !signedIn;
     desktopAccount.textContent = displayName;
-    desktopAccount.href = preferredWorkspaceRoute();
+    desktopAccount.href = accountHref;
   }
   if (desktopSignOut) desktopSignOut.hidden = !signedIn;
 
@@ -411,7 +437,7 @@ function updateAuthNavigation() {
   if (mobileAccount) {
     mobileAccount.hidden = !signedIn;
     mobileAccount.textContent = "My workspace · " + displayName;
-    mobileAccount.href = preferredWorkspaceRoute();
+    mobileAccount.href = accountHref;
   }
   if (mobileSignOut) mobileSignOut.hidden = !signedIn;
 }
@@ -684,6 +710,14 @@ function handleTabKeydown(event, tabs) {
 }
 function initializeTalentRoute() {
   const content = document.querySelector("#workspaceContent");
+  const name = document.querySelector("#talentWorkspaceName");
+  const summary = document.querySelector("#talentWorkspaceBio");
+  if (name) name.textContent = currentProfile?.display_name || "Talent workspace";
+  if (summary) {
+    summary.textContent =
+      currentProfile?.bio || "Your profile and project activity live here.";
+  }
+
   const tabs = [...document.querySelectorAll("[data-workspace-tab]")];
   const templates = {
     active: "workspace-active-template",
@@ -691,18 +725,51 @@ function initializeTalentRoute() {
     completed: "workspace-completed-template",
     profile: "workspace-profile-template",
   };
+  const showTab = (tab) => {
+    setSelectedTab(tab, tabs, content);
+    swapPanel(content, templates[tab.dataset.workspaceTab]);
+    if (tab.dataset.workspaceTab === "profile") {
+      const profileName = content.querySelector("#talentProfileName");
+      const profileBio = content.querySelector("#talentProfileBio");
+      const skillRow = content.querySelector("#talentProfileSkills");
+      if (profileName) profileName.textContent = currentProfile?.display_name || "Your profile";
+      if (profileBio) profileBio.textContent = currentProfile?.bio || "Add a short introduction to tell businesses what you are interested in.";
+      if (skillRow) {
+        skillRow.replaceChildren(
+          ...(currentProfile?.skills || []).map((skill) => {
+            const chip = document.createElement("span");
+            chip.className = "skill";
+            chip.textContent = skill;
+            return chip;
+          }),
+        );
+        if (!currentProfile?.skills?.length) {
+          const empty = document.createElement("span");
+          empty.className = "prototype-note";
+          empty.textContent = "No skills added yet.";
+          skillRow.append(empty);
+        }
+      }
+    }
+  };
   tabs.forEach((tab) => {
-    tab.onclick = () => {
-      setSelectedTab(tab, tabs, content);
-      swapPanel(content, templates[tab.dataset.workspaceTab]);
-    };
+    tab.onclick = () => showTab(tab);
     tab.onkeydown = (event) => handleTabKeydown(event, tabs);
   });
-  setSelectedTab(tabs[0], tabs, content);
-  swapPanel(content, templates.active);
+  showTab(tabs[0]);
 }
 function initializeBusinessRoute() {
   const content = document.querySelector("#businessWorkspaceContent");
+  const heading = document.querySelector("#businessWorkspaceName");
+  const summary = document.querySelector("#businessWorkspaceDescription");
+  if (heading) heading.textContent = currentBusiness?.name || "Business workspace";
+  if (summary) {
+    summary.textContent =
+      currentBusiness?.description ||
+      currentBusiness?.website_url ||
+      "Manage your business profile and projects.";
+  }
+
   const tabs = [...document.querySelectorAll("[data-business-tab]")];
   const templates = {
     published: "business-published-template",
@@ -787,19 +854,81 @@ function setAuthNotice(message, kind = "info") {
   notice.dataset.state = kind;
   notice.hidden = false;
 }
+async function loadCurrentBusiness(user = currentUser) {
+  currentBusiness = null;
+  if (!user?.id || currentProfile?.account_type !== "Business") return null;
+
+  const { data, error } = await supabase
+    .from("businesses")
+    .select("id, name, slug, description, website_url, logo_url")
+    .eq("created_by", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  currentBusiness = data;
+  return data;
+}
+
 async function ensureProfileExists(user) {
-  if (!user?.id) throw new Error("Your account was created, but its profile could not be identified.");
+  if (!user?.id) {
+    throw new Error("Your account could not be identified. Please sign in again.");
+  }
+
   const displayName =
     user.user_metadata?.display_name ||
     user.email?.split("@")[0] ||
     "New member";
-  const { error } = await supabase
+  const preferredAccountType =
+    user.user_metadata?.preferred_account_type === "Business"
+      ? "Business"
+      : "Talent";
+
+  const { error: createError } = await supabase
     .from("profiles")
     .upsert(
-      { id: user.id, display_name: displayName },
+      {
+        id: user.id,
+        display_name: displayName,
+        account_type: preferredAccountType,
+      },
       { onConflict: "id", ignoreDuplicates: true },
     );
+  if (createError) throw createError;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(
+      "id, display_name, username, avatar_url, bio, account_type, skills, onboarding_completed_at",
+    )
+    .eq("id", user.id)
+    .single();
   if (error) throw error;
+
+  let profile = data;
+  // The selected signup type is descriptive only, not an authorization claim.
+  if (
+    !profile.onboarding_completed_at &&
+    profile.account_type !== preferredAccountType
+  ) {
+    const { data: updatedProfile, error: updateError } = await supabase
+      .from("profiles")
+      .update({
+        account_type: preferredAccountType,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", user.id)
+      .select(
+        "id, display_name, username, avatar_url, bio, account_type, skills, onboarding_completed_at",
+      )
+      .single();
+    if (updateError) throw updateError;
+    profile = updatedProfile;
+  }
+
+  currentProfile = profile;
+  await loadCurrentBusiness(user);
+  return profile;
 }
 function showSignedInAuthPanel() {
   const form = document.querySelector("#authForm");
@@ -811,15 +940,20 @@ function showSignedInAuthPanel() {
   if (identity) identity.textContent = currentUser.email || "Signed-in account";
   const workspaceLink = signedInPanel.querySelector("#authGoWorkspace");
   if (workspaceLink) {
-    workspaceLink.href = preferredWorkspaceRoute();
-    workspaceLink.textContent =
-      preferredWorkspaceRoute() === "#business"
+    workspaceLink.href = profileOnboardingRequired()
+      ? "#onboarding"
+      : preferredWorkspaceRoute();
+    workspaceLink.textContent = profileOnboardingRequired()
+      ? "Complete your profile"
+      : preferredWorkspaceRoute() === "#business"
         ? "Open business workspace"
         : "Open talent workspace";
   }
 }
 function navigateAfterAuthentication(user = currentUser) {
-  const destination = postAuthRoute || preferredWorkspaceRoute(user);
+  const destination = profileOnboardingRequired()
+    ? "#onboarding"
+    : postAuthRoute || preferredWorkspaceRoute(user);
   postAuthRoute = null;
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
@@ -833,6 +967,8 @@ async function signOutCurrentUser() {
   // Supabase clears the local session before attempting server-side revocation
   // for local-scope sign-out, so update the UI even when revocation reports an error.
   postAuthRoute = null;
+  currentProfile = null;
+  currentBusiness = null;
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
   history.replaceState(null, "", "#home");
@@ -967,12 +1103,209 @@ function initializeAuthRoute() {
     }
   };
 }
+function setOnboardingNotice(message, kind = "info") {
+  const notice = document.querySelector("#onboardingNotice");
+  if (!notice) return;
+  notice.textContent = message;
+  notice.dataset.state = kind;
+  notice.hidden = false;
+}
+
+function businessSlug(name, userId) {
+  const base = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return (base || "business") + "-" + userId.slice(0, 8);
+}
+
+function parseSkills(value) {
+  const unique = new Map();
+  String(value || "")
+    .split(/[\n,]/)
+    .map((skill) => skill.trim().replace(/\s+/g, " "))
+    .filter((skill) => skill.length > 0 && skill.length <= 40)
+    .forEach((skill) => {
+      const key = skill.toLocaleLowerCase();
+      if (!unique.has(key)) unique.set(key, skill);
+    });
+  return [...unique.values()].slice(0, 20);
+}
+
+function initializeOnboardingRoute() {
+  const form = document.querySelector("#profileOnboardingForm");
+  if (!form) return;
+
+  if (!currentUser) {
+    history.replaceState(null, "", "#auth");
+    render();
+    return;
+  }
+
+  if (!currentProfile) {
+    setOnboardingNotice(
+      "We couldn't load your account details. Refresh the page and try again.",
+      "error",
+    );
+    return;
+  }
+
+  if (!profileOnboardingRequired()) {
+    history.replaceState(null, "", preferredWorkspaceRoute());
+    render();
+    return;
+  }
+
+  const isBusiness = currentProfile.account_type === "Business";
+  const talentFields = document.querySelector("#talentOnboardingFields");
+  const businessFields = document.querySelector("#businessOnboardingFields");
+  const title = document.querySelector("#onboardingTitle");
+  const description = document.querySelector("#onboardingDescription");
+  const roleLabel = document.querySelector("#onboardingRoleLabel");
+  const displayName = document.querySelector("#onboardingDisplayName");
+  const username = document.querySelector("#onboardingUsername");
+  const bio = document.querySelector("#onboardingBio");
+  const skills = document.querySelector("#onboardingSkills");
+  const businessName = document.querySelector("#onboardingBusinessName");
+  const website = document.querySelector("#onboardingWebsite");
+  const businessDescription = document.querySelector("#onboardingBusinessDescription");
+  const submit = document.querySelector("#onboardingSubmit");
+
+  if (talentFields) talentFields.hidden = isBusiness;
+  if (businessFields) businessFields.hidden = !isBusiness;
+  if (businessName) businessName.required = isBusiness;
+  if (title) title.textContent = isBusiness ? "Set up your business" : "Build your talent profile";
+  if (description) {
+    description.textContent = isBusiness
+      ? "Add the details people should see when they discover your projects."
+      : "Give businesses a quick picture of who you are, what you can do, and what you want to work on.";
+  }
+  if (roleLabel) roleLabel.textContent = isBusiness ? "Business account" : "Talent account";
+
+  if (displayName) {
+    displayName.value =
+      currentProfile.display_name ||
+      currentUser.user_metadata?.display_name ||
+      "";
+  }
+  if (username) username.value = currentProfile.username || "";
+  if (bio) bio.value = currentProfile.bio || "";
+  if (skills) skills.value = (currentProfile.skills || []).join(", ");
+  if (businessName) businessName.value = currentBusiness?.name || "";
+  if (website) website.value = currentBusiness?.website_url || "";
+  if (businessDescription) {
+    businessDescription.value = currentBusiness?.description || "";
+  }
+
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity() || !currentUser?.id) return;
+
+    const values = new FormData(form);
+    const nextDisplayName = String(values.get("display_name") || "").trim();
+    const nextUsername = String(values.get("username") || "").trim().toLowerCase();
+    const submitButton = submit || form.querySelector('[type="submit"]');
+    const notice = document.querySelector("#onboardingNotice");
+
+    if (notice) notice.hidden = true;
+    if (submitButton) submitButton.disabled = true;
+
+    try {
+      if (isBusiness) {
+        const nextBusinessName = String(values.get("business_name") || "").trim();
+        const nextWebsite = String(values.get("website_url") || "").trim();
+        const nextDescription = String(values.get("business_description") || "").trim();
+
+        const businessPayload = {
+          name: nextBusinessName,
+          slug: currentBusiness?.slug || businessSlug(nextBusinessName, currentUser.id),
+          description: nextDescription || null,
+          website_url: nextWebsite || null,
+          updated_at: new Date().toISOString(),
+        };
+
+        let savedBusiness;
+        if (currentBusiness?.id) {
+          const { data, error } = await supabase
+            .from("businesses")
+            .update(businessPayload)
+            .eq("id", currentBusiness.id)
+            .select("id, name, slug, description, website_url, logo_url")
+            .single();
+          if (error) throw error;
+          savedBusiness = data;
+        } else {
+          const { data, error } = await supabase
+            .from("businesses")
+            .insert({
+              ...businessPayload,
+              created_by: currentUser.id,
+            })
+            .select("id, name, slug, description, website_url, logo_url")
+            .single();
+          if (error) throw error;
+          savedBusiness = data;
+        }
+        currentBusiness = savedBusiness;
+      }
+
+      const now = new Date().toISOString();
+      const profilePayload = {
+        display_name: nextDisplayName,
+        username: nextUsername || null,
+        account_type: isBusiness ? "Business" : "Talent",
+        updated_at: now,
+        onboarding_completed_at: now,
+      };
+
+      if (!isBusiness) {
+        profilePayload.bio = String(values.get("bio") || "").trim() || null;
+        profilePayload.skills = parseSkills(values.get("skills"));
+      }
+
+      const { data: savedProfile, error: profileError } = await supabase
+        .from("profiles")
+        .update(profilePayload)
+        .eq("id", currentUser.id)
+        .select(
+          "id, display_name, username, avatar_url, bio, account_type, skills, onboarding_completed_at",
+        )
+        .single();
+      if (profileError) {
+        if (profileError.code === "23505") {
+          throw new Error("That username is already taken. Try another one.");
+        }
+        throw profileError;
+      }
+
+      currentProfile = savedProfile;
+      postAuthRoute = null;
+      const destination = preferredWorkspaceRoute();
+      history.replaceState(null, "", destination);
+      render();
+      toast(isBusiness ? "Your business profile is ready." : "Your talent profile is ready.");
+    } catch (error) {
+      console.error("DBBLE profile onboarding failed:", error);
+      setOnboardingNotice(
+        error?.message || "We couldn't save your profile. Please try again.",
+        "error",
+      );
+    } finally {
+      if (submitButton?.isConnected) submitButton.disabled = false;
+    }
+  };
+}
+
 function initializeActiveRoute(route) {
   if (route === "#home") initializeHomeRoute();
   else if (route === "#marketplace") initializeMarketplaceRoute();
   else if (route.startsWith("#project/")) initializeProjectRoute(route);
   else if (route === "#talent") initializeTalentRoute();
   else if (route === "#business") initializeBusinessRoute();
+  else if (route === "#onboarding") initializeOnboardingRoute();
   else if (route === "#auth") initializeAuthRoute();
 }
 function syncLocation() {
@@ -1326,6 +1659,10 @@ async function initializeApplication() {
   supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
     currentUser = session?.user || null;
+    if (!currentUser) {
+      currentProfile = null;
+      currentBusiness = null;
+    }
     updateAuthNavigation();
 
     if (event === "PASSWORD_RECOVERY") {
@@ -1354,9 +1691,16 @@ async function initializeApplication() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) console.error("Unable to restore DBBLE session:", sessionError);
   currentUser = sessionData?.session?.user || currentUser;
+  if (currentUser) {
+    try {
+      await ensureProfileExists(currentUser);
+    } catch (error) {
+      currentProfile = null;
+      currentBusiness = null;
+      console.error("Unable to load DBBLE profile:", error);
+    }
+  }
   authStateReady = true;
-
-
 
   await loadProjects();
   render(location.hash === "#home-how" ? "home-how" : null);

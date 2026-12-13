@@ -1935,3 +1935,24 @@ html[data-theme="dark"] .account-choice-radio:checked + label:hover:not(:active)
 .form-notice[data-state="success"] {
   color: var(--natural);
 }
+
+
+/* DBBLE profile onboarding */
+.onboarding-layout {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  padding-bottom: 64px;
+}
+.onboarding-layout .auth-card {
+  width: 100%;
+  max-width: 760px;
+}
+.onboarding-layout .form-notice {
+  margin: 14px 0 0;
+}
+@media (max-width: 820px) {
+  .onboarding-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-top: 36px;
+  }
+}

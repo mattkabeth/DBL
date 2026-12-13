@@ -473,8 +473,8 @@
         <section class="workspace-head">
           <div class="container">
             <span class="eyebrow">Talent Workspace</span>
-            <h1>Jane Doe</h1>
-            <p class="business">
+            <h1 id="talentWorkspaceName">Talent workspace</h1>
+            <p class="business" id="talentWorkspaceBio">
               UI/UX Designer · Front-End Practitioner · City, ST
             </p>
             <div
@@ -539,8 +539,8 @@
         <section class="workspace-head">
           <div class="container">
             <span class="eyebrow">Business Workspace</span>
-            <h1>Lorem Studio</h1>
-            <p class="business">
+            <h1 id="businessWorkspaceName">Business workspace</h1>
+            <p class="business" id="businessWorkspaceDescription">
               Verified business · Design and digital strategy
             </p>
             <div
@@ -648,6 +648,118 @@
             <span id="authModePrompt">Already have an account?</span>
             <button id="authModeToggle" class="text-link auth-mode-toggle" type="button">Sign in</button>
           </p>
+        </section>
+      </main>
+    </template>
+
+    <template id="onboarding-template">
+      <main class="container auth-layout onboarding-layout">
+        <div>
+          <span class="eyebrow" id="onboardingRoleLabel">Account setup</span>
+          <h1 class="auth-pitch">A good start makes better work.</h1>
+          <p class="hero-copy">
+            A few details help DBBLE present you clearly and connect the right people to the right projects.
+          </p>
+        </div>
+        <section class="auth-card" aria-labelledby="onboardingTitle">
+          <span class="eyebrow">Profile setup</span>
+          <h1 id="onboardingTitle">Complete your profile</h1>
+          <p id="onboardingDescription" class="prototype-note">
+            Add a few details to finish setting up your account.
+          </p>
+          <form id="profileOnboardingForm">
+            <div class="form-group">
+              <label for="onboardingDisplayName">Your name</label>
+              <input
+                class="field"
+                id="onboardingDisplayName"
+                type="text"
+                name="display_name"
+                autocomplete="name"
+                maxlength="80"
+                required
+              />
+            </div>
+
+            <div id="talentOnboardingFields">
+              <div class="form-group">
+                <label for="onboardingUsername">Username <span class="prototype-note">(optional)</span></label>
+                <input
+                  class="field"
+                  id="onboardingUsername"
+                  type="text"
+                  name="username"
+                  autocomplete="username"
+                  minlength="3"
+                  maxlength="24"
+                  pattern="[a-z0-9_]{3,24}"
+                  placeholder="jane_doe"
+                />
+                <span class="prototype-note">3–24 characters: lowercase letters, numbers, and underscores.</span>
+              </div>
+              <div class="form-group">
+                <label for="onboardingBio">A little about you</label>
+                <textarea
+                  class="field textarea"
+                  id="onboardingBio"
+                  name="bio"
+                  maxlength="500"
+                  placeholder="What are you interested in building or learning?"
+                ></textarea>
+              </div>
+              <div class="form-group">
+                <label for="onboardingSkills">Skills</label>
+                <input
+                  class="field"
+                  id="onboardingSkills"
+                  type="text"
+                  name="skills"
+                  placeholder="HTML, CSS, Figma, Research"
+                />
+                <span class="prototype-note">Separate skills with commas. You can add up to 20.</span>
+              </div>
+            </div>
+
+            <div id="businessOnboardingFields" hidden>
+              <div class="form-group">
+                <label for="onboardingBusinessName">Business name</label>
+                <input
+                  class="field"
+                  id="onboardingBusinessName"
+                  type="text"
+                  name="business_name"
+                  maxlength="100"
+                  placeholder="Your company or organization"
+                />
+              </div>
+              <div class="form-group">
+                <label for="onboardingWebsite">Website <span class="prototype-note">(optional)</span></label>
+                <input
+                  class="field"
+                  id="onboardingWebsite"
+                  type="url"
+                  name="website_url"
+                  maxlength="500"
+                  placeholder="https://example.com"
+                />
+              </div>
+              <div class="form-group">
+                <label for="onboardingBusinessDescription">What does your business do?</label>
+                <textarea
+                  class="field textarea"
+                  id="onboardingBusinessDescription"
+                  name="business_description"
+                  maxlength="1000"
+                  placeholder="A short introduction to your organization and the work you do."
+                ></textarea>
+              </div>
+            </div>
+
+            <button id="onboardingSubmit" class="btn btn-primary auth-submit" type="submit">
+              Save and continue
+            </button>
+            <p id="onboardingNotice" class="form-notice" role="status" aria-live="polite" hidden></p>
+          </form>
         </section>
       </main>
     </template>
@@ -864,18 +976,16 @@
 
     <template id="workspace-profile-template">
       <div class="panel">
-        <h2>Profile & skills</h2>
-        <p>UI/UX Designer focused on thoughtful commerce experiences.</p>
-        <div class="skill-row">
-          <span class="skill">Figma</span><span class="skill">User Flows</span
-          ><span class="skill">Prototyping</span
-          ><span class="skill">React</span>
-        </div>
+        <span class="eyebrow">Your profile</span>
+        <h2 id="talentProfileName">Your profile</h2>
+        <p id="talentProfileBio" class="business"></p>
+        <h3>Skills</h3>
+        <div id="talentProfileSkills" class="skill-row"></div>
       </div>
       <aside class="panel">
         <span class="eyebrow">Portfolio</span>
         <p class="prototype-note">
-          Verified contribution history is not connected.
+          Verified contribution history is not connected yet.
         </p>
       </aside>
     </template>
