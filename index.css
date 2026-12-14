@@ -3128,18 +3128,18 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 @media (max-width: 520px) { .deliverable-toggle-copy { align-items: flex-start; flex-direction: column; gap: 4px; } .deliverable-toggle { gap: 8px; } }
 
 /* Shared DevTools-style collaboration work tree */
-.shared-checklist-tree { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.shared-checklist-tree { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--ivory); }
 .checklist-summary { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--border); font-size:13px; }
 .checklist-summary span { color:var(--text-muted); font-size:12px; }
 .checklist-tree { padding:4px 14px 12px; }
 .checklist-node { border-bottom:1px solid var(--border); }
 .checklist-node:last-child { border-bottom:0; }
 .checklist-row { display:flex; align-items:center; gap:9px; min-height:43px; padding:5px 2px; }
-.checklist-row input[type=checkbox] { width:15px; height:15px; accent-color:var(--forest); flex:0 0 auto; }
+.checklist-row input[type=checkbox] { width:15px; height:15px; accent-color:var(--sage); flex:0 0 auto; }
 .checklist-expand { width:18px; border:0; background:transparent; color:var(--text-muted); cursor:pointer; padding:0; }
 .checklist-item-title { flex:1; min-width:0; font-size:13px; overflow-wrap:anywhere; }
 .checklist-item-title.is-complete { color:var(--text-muted); text-decoration:line-through; }
-.checklist-claim,.checklist-add-subitem,.checklist-detail-link { border:1px solid var(--border); background:transparent; color:var(--text-secondary); border-radius:6px; padding:5px 8px; font-size:11px; cursor:pointer; white-space:nowrap; }
+.checklist-claim,.checklist-add-subitem,.checklist-detail-link { border:1px solid var(--border); background:transparent; color:var(--muted); border-radius:6px; padding:5px 8px; font-size:11px; cursor:pointer; white-space:nowrap; }
 .checklist-claim:disabled { opacity:.65; cursor:default; }
 .checklist-children { margin-left:26px; padding-left:12px; border-left:1px solid var(--border); }
 .checklist-detail-link { margin:0 0 10px 27px; }
