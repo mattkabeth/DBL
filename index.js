@@ -1970,7 +1970,7 @@ function renderBusinessWorkspaceTab(tabName, content) {
 }
 
 async function loadCollaborationWorkspaceData(collaborationId) {
-  const [collaborationResult, membersResult, milestonesResult, deliverablesResult] = await Promise.all([
+  const [collaborationResult, membersResult, milestonesResult, deliverablesResult, checklistResult] = await Promise.all([
     supabase.from("collaborations").select(
       "id, project_id, business_id, status, started_at, completed_at, project:projects!collaborations_project_id_fkey(id, title, description, deliverables, acceptance_criteria), business:businesses!collaborations_business_id_fkey(id, name)"
     ).eq("id", collaborationId).maybeSingle(),
@@ -1983,15 +1983,38 @@ async function loadCollaborationWorkspaceData(collaborationId) {
     supabase.from("deliverables").select(
       "id, collaboration_id, title, description, acceptance_criteria, due_date, status, created_at"
     ).eq("collaboration_id", collaborationId).order("created_at", { ascending: true }),
+    supabase.from("collaboration_checklist_items").select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at").eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
   ]);
   if (collaborationResult.error) throw collaborationResult.error;
   if (membersResult.error) throw membersResult.error;
   if (milestonesResult.error) throw milestonesResult.error;
   if (deliverablesResult.error) throw deliverablesResult.error;
+  if (checklistResult.error) throw checklistResult.error;
   if (!collaborationResult.data) throw new Error("This collaboration space isn't available to your account.");
 
   const collaboration = collaborationResult.data;
   const deliverables = deliverablesResult.data ?? [];
+  let checklist = checklistResult.data ?? [];
+  if (!checklist.length && deliverables.length && currentUser?.id) {
+    const roots = deliverables.map((item, index) => ({ collaboration_id: collaborationId, deliverable_id: item.id, title: item.title || `Item ${index + 1}`, sort_order: index, created_by: currentUser.id }));
+    const { data: insertedRoots, error: seedError } = await supabase.from("collaboration_checklist_items").insert(roots).select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at");
+    if (seedError) throw seedError;
+    const children = [];
+    (insertedRoots || []).forEach((root) => {
+      const source = deliverables.find((item) => item.id === root.deliverable_id);
+      (Array.isArray(source?.acceptance_criteria) ? source.acceptance_criteria : []).forEach((criterion, index) => {
+        const label = typeof criterion === "string" ? criterion : criterion?.title || criterion?.description || `Subitem ${index + 1}`;
+        children.push({ collaboration_id: collaborationId, deliverable_id: root.deliverable_id, parent_id: root.id, title: label, sort_order: index, created_by: currentUser.id });
+      });
+    });
+    if (children.length) {
+      const { error: childError } = await supabase.from("collaboration_checklist_items").insert(children);
+      if (childError) throw childError;
+    }
+    const { data: refreshedChecklist, error: refreshError } = await supabase.from("collaboration_checklist_items").select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at").eq("collaboration_id", collaborationId).order("sort_order", { ascending: true });
+    if (refreshError) throw refreshError;
+    checklist = refreshedChecklist ?? [];
+  }
   const deliverableIds = deliverables.map((item) => item.id);
   let submissions = [];
   let reviews = [];
@@ -2047,6 +2070,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
     members,
     milestones: milestonesResult.data ?? [],
     deliverables,
+    checklist,
     submissions,
     reviews,
     revisionRequests,
@@ -2096,8 +2120,129 @@ function makeCollaborationMilestoneCard(milestone, canManage, collaborationId) {
   return card;
 }
 
+async function updateSharedChecklistItem(item, isComplete, collaborationId) {
+  const rows = window.__dbbleChecklist || [];
+  const ids = [item.id];
+  const collect = (parentId) => rows.filter((row) => row.parent_id === parentId).forEach((child) => { ids.push(child.id); collect(child.id); });
+  collect(item.id);
+  const payload = { is_complete: isComplete, completed_by: isComplete ? currentUser?.id : null, completed_at: isComplete ? new Date().toISOString() : null, updated_at: new Date().toISOString() };
+  const { error } = await supabase.from("collaboration_checklist_items").update(payload).in("id", ids);
+  if (error) { showToast(error.message || "Couldn't update checklist.", "error"); return; }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
+async function addSharedChecklistSubitem(parent, collaborationId, button) {
+  const title = window.prompt("What needs to be done?");
+  if (!title?.trim()) return;
+  button.disabled = true;
+  const siblings = (window.__dbbleChecklist || []).filter((item) => item.parent_id === parent.id);
+  const { error } = await supabase.from("collaboration_checklist_items").insert({ collaboration_id: collaborationId, deliverable_id: parent.deliverable_id, parent_id: parent.id, title: title.trim(), sort_order: siblings.length, created_by: currentUser.id });
+  button.disabled = false;
+  if (error) { showToast(error.message || "Couldn't add subitem.", "error"); return; }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
+async function claimSharedChecklistItem(item, collaborationId) {
+  const { error } = await supabase.rpc("claim_collaboration_checklist_item", { p_item_id: item.id });
+  if (error) { showToast(error.message || "This item is already claimed.", "error"); await refreshCollaborationWorkspace(collaborationId); return; }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
+async function releaseSharedChecklistItem(item, collaborationId) {
+  const { error } = await supabase.rpc("release_collaboration_checklist_item", { p_item_id: item.id });
+  if (error) { showToast(error.message || "Couldn't release this item.", "error"); return; }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
+function renderSharedChecklist(data, container) {
+  const rows = data.checklist || [];
+  window.__dbbleChecklist = rows;
+  container.classList.add("shared-checklist-tree");
+  container.replaceChildren();
+  const memberName = (userId) => {
+    const member = data.members.find((entry) => entry.user_id === userId);
+    const profile = relatedRecord(member?.profile);
+    return profile?.display_name || (profile?.username ? "@" + profile.username : "Teammate");
+  };
+  const childrenOf = (id) => rows.filter((row) => row.parent_id === id);
+  const roots = rows.filter((row) => !row.parent_id);
+  const completed = rows.filter((row) => row.is_complete).length;
+  const summary = document.createElement("div");
+  summary.className = "checklist-summary";
+  const summaryLabel = document.createElement("strong");
+  summaryLabel.textContent = "Shared work plan";
+  const summaryCount = document.createElement("span");
+  summaryCount.textContent = `${completed} of ${rows.length} steps complete`;
+  summary.append(summaryLabel, summaryCount);
+  container.append(summary);
+  const tree = document.createElement("div");
+  tree.className = "checklist-tree";
+  const renderItem = (item, depth = 0) => {
+    const node = document.createElement("div");
+    node.className = "checklist-node";
+    node.dataset.depth = String(depth);
+    const row = document.createElement("div");
+    row.className = "checklist-row";
+    const check = document.createElement("input");
+    check.type = "checkbox"; check.checked = item.is_complete; check.setAttribute("aria-label", `Mark ${item.title} ${item.is_complete ? "incomplete" : "complete"}`);
+    check.addEventListener("change", () => void updateSharedChecklistItem(item, check.checked, data.collaboration.id));
+    const toggle = document.createElement("button");
+    toggle.type = "button"; toggle.className = "checklist-expand"; toggle.textContent = childrenOf(item.id).length ? "▾" : "·";
+    toggle.setAttribute("aria-label", "Expand subitems");
+    const title = document.createElement("span"); title.className = "checklist-item-title"; title.textContent = item.title;
+    if (item.is_complete) title.classList.add("is-complete");
+    row.append(check, toggle, title);
+    const activeClaim = item.claimed_by && item.claim_expires_at && new Date(item.claim_expires_at).getTime() > Date.now();
+    const claim = document.createElement("button"); claim.type = "button"; claim.className = "checklist-claim";
+    if (activeClaim) {
+      claim.textContent = item.claimed_by === currentUser?.id ? "Release" : `Working · ${memberName(item.claimed_by)}`;
+      claim.disabled = item.claimed_by !== currentUser?.id;
+      if (!claim.disabled) claim.addEventListener("click", () => void releaseSharedChecklistItem(item, data.collaboration.id));
+    } else {
+      claim.textContent = "Claim";
+      claim.addEventListener("click", () => void claimSharedChecklistItem(item, data.collaboration.id));
+    }
+    row.append(claim);
+    const childRows = childrenOf(item.id);
+    const add = document.createElement("button"); add.type = "button"; add.className = "checklist-add-subitem"; add.textContent = "+ Subitem";
+    add.addEventListener("click", () => void addSharedChecklistSubitem(item, data.collaboration.id, add));
+    row.append(add);
+    node.append(row);
+    const nested = document.createElement("div"); nested.className = "checklist-children";
+    childRows.forEach((child) => nested.append(renderItem(child, depth + 1)));
+    if (childRows.length) {
+      toggle.addEventListener("click", () => { nested.hidden = !nested.hidden; toggle.textContent = nested.hidden ? "▸" : "▾"; });
+      node.append(nested);
+    } else toggle.disabled = true;
+    if (depth === 0) {
+      const deliverable = data.deliverables.find((entry) => entry.id === item.deliverable_id);
+      if (deliverable) {
+        const detail = makeCollaborationDeliverableCard(deliverable, data);
+        detail.classList.add("checklist-submission-detail");
+        const detailsToggle = document.createElement("button"); detailsToggle.type = "button"; detailsToggle.className = "checklist-detail-link"; detailsToggle.textContent = "Submission & review details";
+        detailsToggle.addEventListener("click", () => { detail.hidden = !detail.hidden; detailsToggle.textContent = detail.hidden ? "Submission & review details" : "Hide submission details"; });
+        detail.hidden = true;
+        node.append(detailsToggle, detail);
+      }
+    }
+    return node;
+  };
+  roots.forEach((item) => tree.append(renderItem(item)));
+  container.append(tree);
+}
+
 function renderCollaborationWorkspace(data) {
   const project = relatedRecord(data.collaboration.project);
+  if (window.__dbbleChecklistSync) clearInterval(window.__dbbleChecklistSync);
+  const syncCollaborationId = data.collaboration.id;
+  window.__dbbleChecklistSync = setInterval(async () => {
+    if (!activeRoute.includes(syncCollaborationId)) return;
+    try {
+      await supabase.rpc("renew_collaboration_checklist_claims", { p_collaboration_id: syncCollaborationId });
+      const latest = await loadCollaborationWorkspaceData(syncCollaborationId);
+      if (activeRoute.includes(syncCollaborationId)) renderCollaborationWorkspace(latest);
+    } catch (error) { console.warn("Shared checklist sync paused:", error); }
+  }, 15000);
   const business = relatedRecord(data.collaboration.business);
   const title = document.querySelector("[data-collaboration-title]");
   const businessLine = document.querySelector("[data-collaboration-business]");
@@ -2129,18 +2274,8 @@ function renderCollaborationWorkspace(data) {
   }
 
   if (deliverablesList) {
-    deliverablesList.classList.add("collaboration-deliverables-list");
-    deliverablesList.replaceChildren();
-    if (data.deliverables.length) {
-      deliverablesList.append(...data.deliverables.map((deliverable) =>
-        makeCollaborationDeliverableCard(deliverable, data)
-      ));
-    } else {
-      const empty = document.createElement("p");
-      empty.className = "prototype-note";
-      empty.textContent = "No deliverables were defined in the original project brief.";
-      deliverablesList.append(empty);
-    }
+    if (data.checklist?.length) renderSharedChecklist(data, deliverablesList);
+    else { deliverablesList.replaceChildren(); const empty = document.createElement("p"); empty.className = "prototype-note"; empty.textContent = "No work items have been defined yet."; deliverablesList.append(empty); }
   }
 
   if (teamList) {
