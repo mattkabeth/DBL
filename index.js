@@ -3780,7 +3780,6 @@ async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
-  initializePointerFluid();
   const savedAppearance = localStorage.getItem("dbl-appearance");
   currentTheme = appearanceModes.has(savedAppearance)
     ? savedAppearance
