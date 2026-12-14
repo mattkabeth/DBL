@@ -2129,6 +2129,7 @@ function renderCollaborationWorkspace(data) {
   }
 
   if (deliverablesList) {
+    deliverablesList.classList.add("collaboration-deliverables-list");
     deliverablesList.replaceChildren();
     if (data.deliverables.length) {
       deliverablesList.append(...data.deliverables.map((deliverable) =>
@@ -2367,21 +2368,46 @@ function makeCollaborationSubmissionCard(submission, data) {
 function makeCollaborationDeliverableCard(deliverable, data) {
   const card = document.createElement("article");
   card.className = "panel collaboration-deliverable-card";
-  const header = document.createElement("div");
-  header.className = "application-card-head";
+  const header = document.createElement("button");
+  header.type = "button";
+  header.className = "deliverable-toggle";
+  header.setAttribute("aria-expanded", "false");
+  const headingCopy = document.createElement("span");
+  headingCopy.className = "deliverable-toggle-copy";
   const title = document.createElement("h3");
   title.textContent = deliverable.title || "Deliverable";
   const status = document.createElement("span");
   status.className = "status";
   status.textContent = titleCase(deliverable.status);
-  header.append(title, status);
-  card.append(header);
+  const indicator = document.createElement("span");
+  indicator.className = "material-symbols-outlined deliverable-toggle-icon";
+  indicator.setAttribute("aria-hidden", "true");
+  indicator.textContent = "expand_more";
+  headingCopy.append(title, status);
+  header.append(headingCopy, indicator);
+  const details = document.createElement("div");
+  details.className = "deliverable-details";
+  details.hidden = true;
+  header.addEventListener("click", () => {
+    const willOpen = details.hidden;
+    const list = card.parentElement;
+    list?.querySelectorAll(":scope > .collaboration-deliverable-card").forEach((sibling) => {
+      if (sibling === card) return;
+      const siblingDetails = sibling.querySelector(":scope > .deliverable-details");
+      const siblingToggle = sibling.querySelector(":scope > .deliverable-toggle");
+      if (siblingDetails) siblingDetails.hidden = true;
+      if (siblingToggle) siblingToggle.setAttribute("aria-expanded", "false");
+    });
+    details.hidden = !willOpen;
+    header.setAttribute("aria-expanded", String(willOpen));
+  });
+  card.append(header, details);
 
   if (deliverable.description) {
     const description = document.createElement("p");
     description.className = "business";
     description.textContent = deliverable.description;
-    card.append(description);
+    details.append(description);
   }
   const criteria = Array.isArray(deliverable.acceptance_criteria) ? deliverable.acceptance_criteria : [];
   if (criteria.length) {
@@ -2397,7 +2423,7 @@ function makeCollaborationDeliverableCard(deliverable, data) {
         : criterion?.title || criterion?.description || "Acceptance criterion";
       criteriaList.append(item);
     });
-    card.append(criteriaLabel, criteriaList);
+    details.append(criteriaLabel, criteriaList);
   }
 
   const submissions = data.submissions
@@ -2407,13 +2433,13 @@ function makeCollaborationDeliverableCard(deliverable, data) {
     const submissionsLabel = document.createElement("h4");
     submissionsLabel.className = "collaboration-section-label";
     submissionsLabel.textContent = "Submission history";
-    card.append(submissionsLabel);
-    card.append(...submissions.map((submission) => makeCollaborationSubmissionCard(submission, data)));
+    details.append(submissionsLabel);
+    details.append(...submissions.map((submission) => makeCollaborationSubmissionCard(submission, data)));
   } else if (data.canReview && deliverable.status === "submitted") {
     const waiting = document.createElement("p");
     waiting.className = "prototype-note";
     waiting.textContent = "A team member submitted work. It isn't visible to this reviewer account.";
-    card.append(waiting);
+    details.append(waiting);
   }
 
   const canStartOrRevise = data.canSubmit &&
@@ -2516,19 +2542,19 @@ function makeCollaborationDeliverableCard(deliverable, data) {
     submit.textContent = deliverable.status === "revision_requested" ? "Submit revision" : "Submit deliverable";
     form.append(label, notesLabel, notes, urlLabel, url, fileLabel, files, uploadCard, submit);
     form.onsubmit = (event) => void submitCollaborationDeliverable(event, deliverable, data, form);
-    card.append(form);
+    details.append(form);
   } else if (data.canSubmit && deliverable.status === "submitted") {
     const waiting = document.createElement("p");
     waiting.className = "prototype-note";
     waiting.textContent = "This deliverable has been submitted and is awaiting business review.";
-    card.append(waiting);
+    details.append(waiting);
   } else if (data.canSubmit && ["approved", "rejected"].includes(deliverable.status)) {
     const finalState = document.createElement("p");
     finalState.className = "prototype-note";
     finalState.textContent = deliverable.status === "approved"
       ? "This deliverable was approved. Its contribution record will show separately whether it has been verified."
       : "This deliverable has a final rejection decision.";
-    card.append(finalState);
+    details.append(finalState);
   }
   return card;
 }

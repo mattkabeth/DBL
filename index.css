@@ -3109,3 +3109,20 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 .submission-upload-card > input.visually-hidden:focus-visible + .resume-upload-main { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
 .submission-upload-card .submission-upload-status { font-size: 11px; text-align: right; }
 @media (max-width: 520px) { .submission-upload-card .resume-upload-main { gap: 11px; padding: 16px 14px; } .submission-upload-card .resume-upload-action { padding: 8px 10px; } .submission-upload-card .resume-upload-meta { align-items: flex-start; flex-direction: column; gap: 5px; } .submission-upload-card .submission-upload-status { text-align: left; } }
+
+/* Collaboration deliverables: compact, single-open accordion */
+.collaboration-deliverables-list { display: grid; gap: 0; }
+.collaboration-deliverable-card { padding: 0 !important; overflow: hidden; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.collaboration-deliverable-card:first-child { border-top: 1px solid var(--border); }
+.deliverable-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 58px; padding: 13px 4px; border: 0; background: transparent; color: var(--charcoal); text-align: left; cursor: pointer; }
+.deliverable-toggle:hover { background: var(--surface-low); }
+.deliverable-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.deliverable-toggle-copy { display: flex; align-items: center; justify-content: space-between; flex: 1 1 auto; min-width: 0; gap: 12px; }
+.deliverable-toggle h3 { margin: 0; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.deliverable-toggle .status { flex: 0 0 auto; font-size: 11px; }
+.deliverable-toggle-icon { flex: 0 0 auto; color: var(--text-muted); transition: transform 160ms ease; }
+.deliverable-toggle[aria-expanded="true"] .deliverable-toggle-icon { transform: rotate(180deg); }
+.deliverable-details { padding: 2px 4px 22px; }
+.deliverable-details[hidden] { display: none; }
+.deliverable-details > .business { margin: 0 0 14px; }
+@media (max-width: 520px) { .deliverable-toggle-copy { align-items: flex-start; flex-direction: column; gap: 4px; } .deliverable-toggle { gap: 8px; } }
