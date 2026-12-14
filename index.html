@@ -1038,9 +1038,9 @@
         </div>
         <form id="memberProfileForm" class="profile-form">
           <div class="form-group profile-field-wide"><label for="memberCoverImage">Cover image URL</label><input class="field" id="memberCoverImage" name="cover_image_url" type="url" placeholder="https://…" /><span class="prototype-note">A wide image for the top of your public profile.</span></div>
-          <div class="profile-avatar-row">
+          <div class="profile-avatar-row profile-field-wide">
             <img id="memberAvatarPreview" class="profile-avatar-preview" alt="Profile picture preview" hidden />
-            <div class="form-group"><label for="memberAvatarFile">Profile picture</label><input class="field" id="memberAvatarFile" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" /><span class="prototype-note">JPG, PNG, or WebP. Up to 5 MB.</span></div>
+            <div class="form-group"><span class="form-field-label">Profile picture</span><div class="resume-upload-card avatar-upload-card"><input class="visually-hidden" id="memberAvatarFile" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" /><label class="resume-upload-main" for="memberAvatarFile"><span class="resume-upload-icon" aria-hidden="true"><span class="material-symbols-outlined">add_a_photo</span></span><span class="resume-upload-copy"><strong id="memberAvatarFileName">Add a profile picture</strong><span id="memberAvatarFileHint">JPG, PNG, or WebP · Up to 5 MB</span></span><span class="resume-upload-action">Choose file</span></label><div class="resume-upload-meta"><span class="resume-private-note"><span class="material-symbols-outlined" aria-hidden="true">image</span> Profile image</span><span class="prototype-note">Shown on your DBBLE profile.</span></div></div></div>
           </div>
           <div class="profile-fields-grid">
             <div class="form-group"><label for="memberDisplayName">Display name</label><input class="field" id="memberDisplayName" name="display_name" maxlength="80" required /></div>

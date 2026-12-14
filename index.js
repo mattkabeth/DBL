@@ -2868,10 +2868,20 @@ async function initializeMemberProfileEditor(content) {
   const avatarInput = content.querySelector("#memberAvatarFile");
   avatarInput.onchange = () => {
     const file = avatarInput.files?.[0];
+    const fileName = content.querySelector("#memberAvatarFileName");
+    const fileHint = content.querySelector("#memberAvatarFileHint");
     if (!file) return;
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
-      avatarInput.value = ""; setInlineNotice(content.querySelector("#memberProfileNotice"), "Choose a JPG, PNG, or WebP image under 5 MB.", "error");
+      avatarInput.value = "";
+      if (fileName) fileName.textContent = "Add a profile picture";
+      if (fileHint) fileHint.textContent = "JPG, PNG, or WebP · Up to 5 MB";
+      setInlineNotice(content.querySelector("#memberProfileNotice"), "Choose a JPG, PNG, or WebP image under 5 MB.", "error");
+      return;
     }
+    if (fileName) fileName.textContent = file.name;
+    if (fileHint) fileHint.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB · Ready to save`;
+    const preview = content.querySelector("#memberAvatarPreview");
+    if (preview) { preview.src = URL.createObjectURL(file); preview.hidden = false; }
   };
   const postForm = content.querySelector("#profilePostForm");
   const postNotice = content.querySelector("#profilePostNotice");
