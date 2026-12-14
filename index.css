@@ -3259,3 +3259,7 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 }
 .checklist-row input[type="checkbox"]:disabled { cursor: default; opacity: .55; }
 .checklist-row input[type="checkbox"]:not(:disabled):active { transform: scale(.92); }
+
+/* Align submission/review controls with checklist text, past the tree controls */
+.checklist-detail-link { margin-left: 49px; }
+.checklist-submission-detail { margin-left: 49px; }
