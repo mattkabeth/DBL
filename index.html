@@ -1046,6 +1046,7 @@
           <a class="text-link" id="profilePublicLink" href="#" target="_blank" rel="noopener noreferrer" hidden>View public profile ↗</a>
         </div>
         <form id="memberProfileForm" class="profile-form">
+          <div class="form-group profile-field-wide"><label for="memberCoverImage">Cover image URL</label><input class="field" id="memberCoverImage" name="cover_image_url" type="url" placeholder="https://…" /><span class="prototype-note">A wide image for the top of your public profile.</span></div>
           <div class="profile-avatar-row">
             <img id="memberAvatarPreview" class="profile-avatar-preview" alt="Profile picture preview" hidden />
             <div class="form-group"><label for="memberAvatarFile">Profile picture</label><input class="field" id="memberAvatarFile" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" /><span class="prototype-note">JPG, PNG, or WebP. Up to 5 MB.</span></div>
@@ -1065,6 +1066,11 @@
           <div class="form-group profile-visibility-row"><label for="memberVisibility">Profile visibility</label><select class="field" id="memberVisibility" name="profile_visibility"><option value="private">Private — only visible in relevant account workflows</option><option value="public">Public — discoverable by anyone with your profile link</option></select></div>
           <div class="profile-form-actions"><button class="btn btn-primary" type="submit" id="saveMemberProfile">Save profile</button><p class="form-notice" id="memberProfileNotice" role="status" aria-live="polite" hidden></p></div>
         </form>
+      </section>
+      <section class="panel profile-post-composer-panel">
+        <div class="section-head"><div><span class="eyebrow">Share an update</span><h2>What's happening?</h2><p class="business">Post a project update, an idea, a milestone, or something you're learning.</p></div></div>
+        <form id="profilePostForm" class="profile-post-form"><textarea class="field textarea" name="content" rows="4" maxlength="3000" placeholder="Share something with your DBBLE network…" required></textarea><div class="profile-form-actions"><span class="prototype-note">Posts appear on your public profile.</span><button class="btn btn-primary" type="submit">Publish post</button></div><p class="form-notice" id="profilePostNotice" role="status" aria-live="polite" hidden></p></form>
+        <div id="memberRecentPosts" class="social-post-feed"><p class="prototype-note">Your recent posts will appear here.</p></div>
       </section>
       <section class="panel experience-panel">
         <div class="section-head"><div><span class="eyebrow">Career history</span><h2>Experience</h2></div></div>

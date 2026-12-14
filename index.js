@@ -2821,6 +2821,7 @@ async function initializeMemberProfileEditor(content) {
     bio: currentProfile.bio || "", skills: (currentProfile.skills || []).join(", "),
     website_url: currentProfile.website_url || "", linkedin: currentProfile.social_links?.linkedin || "",
     github: currentProfile.social_links?.github || "", profile_visibility: currentProfile.profile_visibility || "private",
+    cover_image_url: currentProfile.cover_image_url || "",
   };
   Object.entries(fields).forEach(([name, value]) => { const field = form.elements.namedItem(name); if (field) field.value = value; });
   const avatar = content.querySelector("#memberAvatarPreview");
@@ -2853,6 +2854,26 @@ async function initializeMemberProfileEditor(content) {
       avatarInput.value = ""; setInlineNotice(content.querySelector("#memberProfileNotice"), "Choose a JPG, PNG, or WebP image under 5 MB.", "error");
     }
   };
+  const postForm = content.querySelector("#profilePostForm");
+  const postNotice = content.querySelector("#profilePostNotice");
+  const recentPosts = content.querySelector("#memberRecentPosts");
+  async function refreshOwnPosts() {
+    if (!recentPosts) return;
+    const { data, error } = await supabase.from("profile_posts").select("id, content, created_at").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(5);
+    if (error) throw error;
+    recentPosts.replaceChildren();
+    if (!data?.length) { const empty = document.createElement("p"); empty.className = "prototype-note"; empty.textContent = "Your updates will appear here after you publish your first post."; recentPosts.append(empty); return; }
+    data.forEach((post) => { const card = document.createElement("article"); card.className = "social-post-card"; const body = document.createElement("p"); body.className = "social-post-content"; body.textContent = post.content; const date = document.createElement("time"); date.className = "social-post-date"; date.dateTime = post.created_at; date.textContent = new Date(post.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); const remove = document.createElement("button"); remove.type = "button"; remove.className = "text-link social-post-delete"; remove.textContent = "Delete"; remove.onclick = async () => { remove.disabled = true; const result = await supabase.from("profile_posts").delete().eq("id", post.id).eq("user_id", currentUser.id); if (result.error) { toast(result.error.message); remove.disabled = false; return; } await refreshOwnPosts(); }; card.append(body,date,remove); recentPosts.append(card); });
+  }
+  if (postForm) {
+    void refreshOwnPosts().catch((error) => setInlineNotice(postNotice, error.message || "Posts couldn't be loaded.", "error"));
+    postForm.onsubmit = async (event) => { event.preventDefault(); if (!currentUser?.id) return; const submit = postForm.querySelector('[type="submit"]'); const contentText = String(new FormData(postForm).get("content") || "").trim(); if (!contentText) return; submit.disabled = true; submit.textContent = "Publishing…";
+      try { const { error } = await supabase.from("profile_posts").insert({ user_id: currentUser.id, content: contentText }); if (error) throw error; postForm.reset(); setInlineNotice(postNotice, "Your update is live.", "success"); await refreshOwnPosts(); }
+      catch (error) { setInlineNotice(postNotice, error.message || "Your post couldn't be published.", "error"); }
+      finally { submit.disabled = false; submit.textContent = "Publish post"; }
+    };
+  }
+
   form.onsubmit = async (event) => {
     event.preventDefault(); if (!form.reportValidity()) return;
     const submit = content.querySelector("#saveMemberProfile"); const notice = content.querySelector("#memberProfileNotice");
@@ -2884,6 +2905,7 @@ async function initializeMemberProfileEditor(content) {
         website_url: safeExternalUrl(values.get("website_url")),
         social_links: { linkedin: safeExternalUrl(values.get("linkedin")), github: safeExternalUrl(values.get("github")) },
         avatar_url: avatarUrl,
+        cover_image_url: safeExternalUrl(values.get("cover_image_url")),
         profile_visibility: values.get("profile_visibility") === "public" ? "public" : "private",
         updated_at: new Date().toISOString(),
       };
@@ -2893,7 +2915,7 @@ async function initializeMemberProfileEditor(content) {
         memberResumePath = resumePath;
       }
       const { data, error } = await supabase.from("profiles").update(payload).eq("id", currentUser.id)
-        .select("id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at").single();
+        .select("id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, cover_image_url, onboarding_completed_at").single();
       if (error) { if (error.code === "23505") throw new Error("That username is already in use."); throw error; }
       currentProfile = data;
       if (avatar && data.avatar_url) { avatar.src = data.avatar_url; avatar.hidden = false; }
@@ -3024,30 +3046,75 @@ async function initializePublicProfileRoute(route) {
   target.replaceChildren(); const loading = document.createElement("p"); loading.className = "prototype-note"; loading.textContent = "Loading profile…"; target.append(loading);
   try {
     const { data: profile, error } = await supabase.from("profiles")
-      .select("id, display_name, username, avatar_url, headline, bio, skills, location, website_url, social_links")
+      .select("id, display_name, username, avatar_url, cover_image_url, headline, bio, skills, location, website_url, social_links, profile_visibility")
       .eq("username", username).eq("profile_visibility", "public").maybeSingle();
     if (error) throw error; if (!profile) throw new Error("This profile isn't public or doesn't exist.");
-    const [experienceResult, portfolioResult] = await Promise.all([
-      supabase.from("work_experience").select("company, role, description, start_date, end_date, is_current, sort_order")
-        .eq("user_id", profile.id).order("sort_order", { ascending: true }),
+    const [experienceResult, portfolioResult, postsResult, followerResult, followingResult] = await Promise.all([
+      supabase.from("work_experience").select("company, role, description, start_date, end_date, is_current, sort_order").eq("user_id", profile.id).order("sort_order", { ascending: true }),
       supabase.from("portfolios").select("slug, title").eq("user_id", profile.id).eq("published", true).maybeSingle(),
+      supabase.from("profile_posts").select("id, content, image_url, created_at", { count: "exact" }).eq("user_id", profile.id).order("created_at", { ascending: false }).limit(30),
+      supabase.from("profile_follows").select("follower_id", { count: "exact", head: true }).eq("following_id", profile.id),
+      supabase.from("profile_follows").select("following_id", { count: "exact", head: true }).eq("follower_id", profile.id),
     ]);
-    if (experienceResult.error) throw experienceResult.error; if (portfolioResult.error) throw portfolioResult.error;
-    target.replaceChildren(); target.dataset.theme = "editorial"; target.dataset.layout = "grid";
-    const hero = document.createElement("header"); hero.className = "public-profile-hero";
-    if (profile.avatar_url) { const avatar = document.createElement("img"); avatar.src = profile.avatar_url; avatar.alt = ""; avatar.className = "public-profile-avatar"; hero.append(avatar); }
+    for (const result of [experienceResult,portfolioResult,postsResult,followerResult,followingResult]) if (result.error) throw result.error;
+    const posts = postsResult.data || [];
+    const postIds = posts.map(post => post.id);
+    let likes = [], comments = [], likedIds = new Set();
+    if (postIds.length) {
+      const [likesResult,commentsResult] = await Promise.all([
+        supabase.from("profile_post_likes").select("post_id,user_id").in("post_id",postIds),
+        supabase.from("profile_post_comments").select("id,post_id,user_id,content,created_at").in("post_id",postIds).order("created_at",{ascending:true}),
+      ]);
+      if (likesResult.error) throw likesResult.error; if (commentsResult.error) throw commentsResult.error;
+      likes = likesResult.data || []; comments = commentsResult.data || [];
+      likedIds = new Set(likes.filter(item => item.user_id === currentUser?.id).map(item => item.post_id));
+    }
+    const authorIds = [...new Set(comments.map(item => item.user_id))]; let commentAuthors = {};
+    if (authorIds.length) { const {data,error} = await supabase.from("profiles").select("id,display_name,username,avatar_url").in("id",authorIds); if (error) throw error; (data||[]).forEach(item => commentAuthors[item.id]=item); }
+    let isFollowing = false;
+    if (currentUser?.id && currentUser.id !== profile.id) { const {data,error} = await supabase.from("profile_follows").select("follower_id").eq("follower_id",currentUser.id).eq("following_id",profile.id).maybeSingle(); if (error) throw error; isFollowing = Boolean(data); }
+    target.replaceChildren(); target.className = "social-profile-page";
+    const cover = document.createElement("div"); cover.className = "social-profile-cover";
+    if (profile.cover_image_url) cover.style.backgroundImage = `url("${profile.cover_image_url.replace(/["\\]/g, "")}")`;
+    const header = document.createElement("section"); header.className = "social-profile-header panel";
+    const avatar = document.createElement("img"); avatar.className = "social-profile-avatar"; avatar.src = profile.avatar_url || ""; avatar.alt = ""; avatar.hidden = !profile.avatar_url;
+    const identity = document.createElement("div"); identity.className = "social-profile-identity";
     const name = document.createElement("h1"); name.textContent = profile.display_name || "DBBLE member";
-    const headline = document.createElement("p"); headline.className = "public-profile-headline"; headline.textContent = profile.headline || "";
-    const location = document.createElement("p"); location.className = "prototype-note"; location.textContent = profile.location || "";
-    const bio = document.createElement("p"); bio.className = "public-portfolio-intro"; bio.textContent = profile.bio || "";
-    hero.append(name, headline, location, bio); target.append(hero);
-    const links = document.createElement("nav"); links.className = "public-profile-links"; links.setAttribute("aria-label", "Professional links");
-    [["Website",profile.website_url],["LinkedIn",profile.social_links?.linkedin],["GitHub",profile.social_links?.github]].forEach(([label,value]) => { const url = safeExternalUrl(value); if (!url) return; const a = document.createElement("a"); a.className = "text-link"; a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = label + " ↗"; links.append(a); });
-    if (links.childElementCount) target.append(links);
-    if (profile.skills?.length) { const section = document.createElement("section"); section.className = "public-portfolio-section"; const h = document.createElement("h2"); h.textContent = "Capabilities"; const row = document.createElement("div"); row.className = "skill-row"; profile.skills.forEach((skill) => { const item = document.createElement("span"); item.className = "skill"; item.textContent = skill; row.append(item); }); section.append(h,row); target.append(section); }
-    if (experienceResult.data?.length) { const section = document.createElement("section"); section.className = "public-portfolio-section"; const h = document.createElement("h2"); h.textContent = "Experience"; section.append(h); experienceResult.data.forEach((item) => { const entry = document.createElement("article"); entry.className = "experience-entry"; const role = document.createElement("h3"); role.textContent = item.role; const company = document.createElement("p"); company.textContent = item.company; const desc = document.createElement("p"); desc.textContent = item.description || ""; entry.append(role,company,desc); section.append(entry); }); target.append(section); }
-    if (portfolioResult.data) { const a = document.createElement("a"); a.className = "btn btn-primary"; a.href = "#portfolio/" + portfolioResult.data.slug; a.textContent = "Explore portfolio"; target.append(a); }
-  } catch (error) { target.replaceChildren(); const message = document.createElement("p"); message.className = "empty"; message.textContent = error.message || "This profile couldn't be loaded."; target.append(message); }
+    const handle = document.createElement("p"); handle.className = "social-profile-handle"; handle.textContent = "@" + profile.username;
+    const headline = document.createElement("p"); headline.className = "social-profile-headline"; headline.textContent = profile.headline || "";
+    const location = document.createElement("p"); location.className = "social-profile-location"; location.textContent = profile.location || "";
+    const bio = document.createElement("p"); bio.className = "social-profile-bio"; bio.textContent = profile.bio || "";
+    identity.append(name,handle,headline,location,bio);
+    const actions = document.createElement("div"); actions.className = "social-profile-actions";
+    if (currentUser?.id && currentUser.id !== profile.id) { const follow = document.createElement("button"); follow.type="button"; follow.className="btn " + (isFollowing ? "btn-secondary" : "btn-primary"); follow.textContent = isFollowing ? "Following" : "Follow"; follow.onclick = async () => { follow.disabled=true; try { if (isFollowing) { const {error}=await supabase.from("profile_follows").delete().eq("follower_id",currentUser.id).eq("following_id",profile.id); if(error) throw error; isFollowing=false; } else { const {error}=await supabase.from("profile_follows").insert({follower_id:currentUser.id,following_id:profile.id}); if(error) throw error; isFollowing=true; } follow.textContent=isFollowing?"Following":"Follow"; follow.className="btn "+(isFollowing?"btn-secondary":"btn-primary"); followerCount.textContent=String(Number(followerCount.textContent)+(isFollowing?1:-1)); } catch(error){toast(error.message||"Follow action failed.");} finally{follow.disabled=false;} }; actions.append(follow); }
+    else if (currentUser?.id === profile.id) { const edit=document.createElement("a"); edit.className="btn btn-secondary"; edit.href="#talent"; edit.textContent="Edit profile"; actions.append(edit); }
+    const stats=document.createElement("div"); stats.className="social-profile-stats";
+    const followerCount=document.createElement("strong"); followerCount.textContent=String(followerResult.count||0);
+    const followingCount=document.createElement("strong"); followingCount.textContent=String(followingResult.count||0);
+    const postCount=document.createElement("strong"); postCount.textContent=String(postsResult.count ?? posts.length);
+    [[followerCount,"Followers"],[followingCount,"Following"],[postCount,"Posts"]].forEach(([value,label])=>{const item=document.createElement("div");item.className="social-profile-stat";const text=document.createElement("span");text.textContent=label;item.append(value,text);stats.append(item);});
+    header.append(avatar,identity,actions,stats); target.append(cover,header);
+    const links=document.createElement("nav"); links.className="social-profile-links"; links.setAttribute("aria-label","Professional links");
+    [["Website",profile.website_url],["LinkedIn",profile.social_links?.linkedin],["GitHub",profile.social_links?.github]].forEach(([label,value])=>{const url=safeExternalUrl(value);if(!url)return;const a=document.createElement("a");a.className="text-link";a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label+" ↗";links.append(a);});
+    const tabs=document.createElement("nav");tabs.className="social-profile-tabs";tabs.setAttribute("aria-label","Profile sections");
+    const feed=document.createElement("section");feed.className="social-profile-feed";
+    const sidebar=document.createElement("aside");sidebar.className="social-profile-sidebar";
+    const main=document.createElement("div");main.className="social-profile-main";
+    const tabPanels={Posts:feed,About:null,Projects:null};
+    const tabButtons=[];
+    Object.keys(tabPanels).forEach(label=>{const button=document.createElement("button");button.type="button";button.className="social-profile-tab"+(label==="Posts"?" is-active":"");button.textContent=label;button.onclick=()=>{tabButtons.forEach(b=>b.classList.toggle("is-active",b===button));[feed,aboutPanel,projectsPanel].forEach(panel=>panel.hidden=panel!==tabPanels[label]);};tabButtons.push(button);tabs.append(button);});
+    const aboutPanel=document.createElement("section");aboutPanel.className="panel social-about-panel";const aboutTitle=document.createElement("h2");aboutTitle.textContent="About";aboutPanel.append(aboutTitle);if(profile.bio){const p=document.createElement("p");p.textContent=profile.bio;aboutPanel.append(p);}if(profile.skills?.length){const h=document.createElement("h3");h.textContent="Skills";const row=document.createElement("div");row.className="skill-row";profile.skills.forEach(skill=>{const chip=document.createElement("span");chip.className="skill";chip.textContent=skill;row.append(chip);});aboutPanel.append(h,row);}if(experienceResult.data?.length){const h=document.createElement("h3");h.textContent="Experience";aboutPanel.append(h);experienceResult.data.forEach(item=>{const entry=document.createElement("article");entry.className="experience-entry";const title=document.createElement("h4");title.textContent=item.role+" · "+item.company;const desc=document.createElement("p");desc.textContent=item.description||"";entry.append(title,desc);aboutPanel.append(entry);});}
+    const projectsPanel=document.createElement("section");projectsPanel.className="panel social-projects-panel";const projectsTitle=document.createElement("h2");projectsTitle.textContent="Featured work";projectsPanel.append(projectsTitle);if(portfolioResult.data){const a=document.createElement("a");a.className="btn btn-primary";a.href="#portfolio/"+portfolioResult.data.slug;a.textContent="View portfolio";projectsPanel.append(a);}else{const p=document.createElement("p");p.className="prototype-note";p.textContent="No public portfolio yet.";projectsPanel.append(p);}projectsPanel.hidden=true;aboutPanel.hidden=true;
+    const feedHeading=document.createElement("div");feedHeading.className="social-feed-heading";const fh=document.createElement("h2");fh.textContent="Posts";feedHeading.append(fh);feed.append(feedHeading);
+    if(!posts.length){const empty=document.createElement("div");empty.className="panel social-empty-state";empty.textContent="No posts yet.";feed.append(empty);}
+    posts.forEach(post=>{const card=document.createElement("article");card.className="panel social-post-card";const top=document.createElement("div");top.className="social-post-author";if(profile.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="";top.append(img);}const author=document.createElement("div");const authorName=document.createElement("strong");authorName.textContent=profile.display_name||"DBBLE member";const date=document.createElement("time");date.className="social-post-date";date.dateTime=post.created_at;date.textContent=new Date(post.created_at).toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});author.append(authorName,date);top.append(author);const body=document.createElement("p");body.className="social-post-content";body.textContent=post.content;card.append(top,body);
+      const postLikes=likes.filter(item=>item.post_id===post.id);const actionsRow=document.createElement("div");actionsRow.className="social-post-actions";const like=document.createElement("button");like.type="button";like.className="social-post-action";like.textContent=(likedIds.has(post.id)?"♥ Liked":"♡ Like")+" · "+postLikes.length;like.disabled=!currentUser?.id;like.onclick=async()=>{like.disabled=true;try{if(likedIds.has(post.id)){const {error}=await supabase.from("profile_post_likes").delete().eq("post_id",post.id).eq("user_id",currentUser.id);if(error)throw error;likedIds.delete(post.id);}else{const {error}=await supabase.from("profile_post_likes").insert({post_id:post.id,user_id:currentUser.id});if(error)throw error;likedIds.add(post.id);}like.textContent=(likedIds.has(post.id)?"♥ Liked":"♡ Like")+" · "+likes.filter(item=>item.post_id===post.id).length+(likedIds.has(post.id)?1:-1);}catch(error){toast(error.message||"Couldn't update like.");}finally{like.disabled=false;}};actionsRow.append(like);const commentCount=document.createElement("span");commentCount.className="social-post-comment-count";commentCount.textContent=comments.filter(item=>item.post_id===post.id).length+" comments";actionsRow.append(commentCount);card.append(actionsRow);
+      const thread=document.createElement("div");thread.className="social-post-comments";comments.filter(item=>item.post_id===post.id).forEach(comment=>{const row=document.createElement("p");row.className="social-post-comment";const who=commentAuthors[comment.user_id];const strong=document.createElement("strong");strong.textContent=who?.display_name||who?.username||"Member";const text=document.createElement("span");text.textContent=" "+comment.content;row.append(strong,text);thread.append(row);});
+      if(currentUser?.id){const form=document.createElement("form");form.className="social-comment-form";const input=document.createElement("input");input.className="field";input.name="comment";input.maxLength=1200;input.placeholder="Write a comment…";input.required=true;const submit=document.createElement("button");submit.type="submit";submit.className="btn btn-secondary";submit.textContent="Comment";form.append(input,submit);form.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{const {error}=await supabase.from("profile_post_comments").insert({post_id:post.id,user_id:currentUser.id,content:input.value.trim()});if(error)throw error;await initializePublicProfileRoute(route);}catch(error){toast(error.message||"Couldn't add comment.");submit.disabled=false;}};thread.append(form);}card.append(thread);feed.append(card);
+    });
+    const sideCard=document.createElement("section");sideCard.className="panel social-profile-info";if(links.childElementCount)sideCard.append(links);if(profile.skills?.length){const h=document.createElement("h3");h.textContent="Core skills";const row=document.createElement("div");row.className="skill-row";profile.skills.slice(0,12).forEach(skill=>{const chip=document.createElement("span");chip.className="skill";chip.textContent=skill;row.append(chip);});sideCard.append(h,row);}if(portfolioResult.data){const a=document.createElement("a");a.className="text-link";a.href="#portfolio/"+portfolioResult.data.slug;a.textContent="View portfolio →";sideCard.append(a);}sidebar.append(sideCard);
+    main.append(tabs,feed,aboutPanel,projectsPanel);const columns=document.createElement("div");columns.className="social-profile-columns";columns.append(main,sidebar);target.append(columns);
+  } catch (error) { target.replaceChildren(); const message=document.createElement("p");message.className="empty";message.textContent=error.message||"This profile couldn't be loaded.";target.append(message); }
 }
 
 async function initializePublicPortfolioRoute(route) {
@@ -3328,7 +3395,7 @@ async function ensureProfileExists(user) {
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at",
+      "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, cover_image_url, onboarding_completed_at",
     )
     .eq("id", user.id)
     .single();
@@ -3348,7 +3415,7 @@ async function ensureProfileExists(user) {
       })
       .eq("id", user.id)
       .select(
-        "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at",
+        "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, cover_image_url, onboarding_completed_at",
       )
       .single();
     if (updateError) throw updateError;
@@ -3782,7 +3849,7 @@ function initializeOnboardingRoute() {
         .update(profilePayload)
         .eq("id", currentUser.id)
         .select(
-          "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at",
+          "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, cover_image_url, onboarding_completed_at",
         )
         .single();
       if (profileError) {
