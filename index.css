@@ -3220,7 +3220,7 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 .checklist-root-list{list-style:none}
 .checklist-children{list-style:decimal;margin-left:22px;padding-left:25px;border-left:1px solid var(--border)}
 .checklist-children>.checklist-node{padding-left:3px}
-.checklist-category{flex:0 0 auto;display:inline-flex;align-items:center;min-height:28px;padding:5px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface-low);color:var(--muted);font-size:10px;font-weight:500;line-height:1;white-space:nowrap}
+.checklist-category{flex:0 0 auto;display:inline-flex;align-items:center;min-height:28px;padding:5px 10px;border:1px solid var(--border);border-radius:999px;background:var(--walnut-tint);color:var(--muted);font-size:10px;font-weight:500;line-height:1;white-space:nowrap}
 .checklist-plan-tools{display:flex;justify-content:flex-end;padding:0 14px 8px}
 .checklist-add-step{padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-low);color:var(--charcoal);font-size:11px;cursor:pointer}
 .checklist-add-step:hover{border-color:var(--sage);background:var(--surface)}
@@ -3263,3 +3263,38 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 /* Align submission/review controls with checklist text, past the tree controls */
 .checklist-detail-link { margin-left: 49px; }
 .checklist-submission-detail { margin-left: 49px; }
+
+
+/* Final accessibility palette and consistent text scaling */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ivory: #080a08; --linen: #101410; --charcoal: #f2f4ef;
+  --walnut: #b99a7d; --brand-walnut: #b99a7d; --natural: #c5a88c;
+  --champagne: #e0c9ad; --sage: #a5b89f; --muted: #b2b9af;
+  --border: #303a31; --sage-tint: #19221b; --walnut-tint: #211b16;
+  --surface-low: #111711; --surface-high: #1a221b; --text-muted: #cbd2c8;
+  --header-bg: rgba(8, 10, 8, .98); --border-strong: #59665a;
+  --featured-bg: #202e23; --featured-text: #edf4e9; --featured-border: #526b55;
+  --walnut-hover: #d0b99f; --on-walnut: #080a08;
+  --focus-ring: rgba(185, 154, 125, .72); --selection-glow: rgba(185, 154, 125, .2);
+  --status-color: #c0d2b9; --toast-bg: #f2f4ef; --toast-text: #080a08;
+}
+html[data-theme="contrast"] {
+  color-scheme: dark;
+  --ivory: #000; --linen: #080808; --charcoal: #fff;
+  --walnut: #e0c09e; --brand-walnut: #e0c09e; --natural: #f0d1ae;
+  --champagne: #fff0dc; --sage: #d2e8cb; --muted: #e2e5df;
+  --border: #858b82; --sage-tint: #172019; --walnut-tint: #211a13;
+  --surface-low: #101210; --surface-high: #202420; --text-muted: #f0f2ed;
+  --header-bg: rgba(0, 0, 0, .99); --border-strong: #c4cbc0;
+  --featured-bg: #1b2c1d; --featured-text: #fff; --featured-border: #b6d4ae;
+  --walnut-hover: #fff0dc; --on-walnut: #000;
+  --focus-ring: #fff; --selection-glow: transparent;
+  --status-color: #e2f2dc; --toast-bg: #fff; --toast-text: #000;
+}
+html[data-theme="contrast"] :is(p, li, label, small, .muted, .text-muted, .eyebrow, .field::placeholder) { color: var(--text-muted); }
+html[data-theme="contrast"] :is(.panel, .card, .project-card, .info-card, .filter-group, .milestone, .shared-checklist-tree, .collaboration-deliverable-card) { border-color: var(--border-strong); }
+html[data-theme="contrast"] :is(button, a, input, select, textarea):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+html[data-text-size="medium"] body { zoom: 1; }
+html[data-text-size="large"] body { zoom: 1.125; }
+html[data-text-size="extra-large"] body { zoom: 1.25; }

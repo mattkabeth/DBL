@@ -459,9 +459,14 @@ function updateAppearanceButtons() {
   }
 }
 function applyTextSize() {
-  document.documentElement.dataset.textSize = currentTextSize;
-  const textSize = app.querySelector('select[name="textSize"]');
-  if (textSize) textSize.value = currentTextSize;
+  const level = textSizeLevels.has(currentTextSize) ? currentTextSize : "medium";
+  document.documentElement.dataset.textSize = level;
+  document.documentElement.style.setProperty(
+    "--text-scale",
+    level === "extra-large" ? "1.25" : level === "large" ? "1.125" : "1",
+  );
+  const textSize = document.querySelector('#textSize[name="textSize"]');
+  if (textSize && textSize.value !== level) textSize.value = level;
 }
 function applyTheme() {
   document.documentElement.dataset.theme = currentTheme;
