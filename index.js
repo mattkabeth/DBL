@@ -27,6 +27,10 @@ let projectsLoadError = null;
 let currentUser = null;
 let currentProfile = null;
 let currentBusiness = null;
+let memberExperience = [];
+let memberPortfolio = null;
+let memberPortfolioItems = [];
+let memberResumePath = null;
 let talentWorkspaceData = { userId: null, loaded: false, loading: null, error: null, applications: [], memberships: [] };
 let businessWorkspaceData = { userId: null, businessId: null, loaded: false, loading: null, error: null, projects: [], applications: [], applicants: [], collaborations: [], membership: null };
 let postAuthRoute = null;
@@ -360,6 +364,16 @@ function routeFor(hash) {
     return hash;
   }
 
+  if (hash.startsWith("#profile/")) {
+    const username = hash.slice("#profile/".length);
+    return /^[a-z0-9_]{3,24}$/.test(username) ? hash : "#not-found";
+  }
+
+  if (hash.startsWith("#portfolio/")) {
+    const slug = hash.slice("#portfolio/".length);
+    return /^[a-z0-9][a-z0-9-]{2,48}$/.test(slug) ? hash : "#not-found";
+  }
+
   if (hash.startsWith("#project/")) {
     const projectId = hash.slice("#project/".length);
     return projects.some((project) => project.id === projectId)
@@ -397,6 +411,7 @@ function templateForRoute(route) {
   if (route === "#marketplace") return "marketplace-template";
   if (route.startsWith("#collaboration/")) return "collaboration-template";
   if (route.startsWith("#project/")) return "project-detail-template";
+  if (route.startsWith("#portfolio/") || route.startsWith("#profile/")) return "portfolio-public-template";
   if (route === "#talent") return "talent-template";
   if (route === "#business") return "business-template";
   if (route === "#onboarding") return "onboarding-template";
@@ -2716,6 +2731,343 @@ function initializeCollaborationRoute(route) {
   });
 }
 
+function setInlineNotice(target, message, kind = "info") {
+  if (!target) return;
+  target.textContent = message;
+  target.dataset.state = kind;
+  target.hidden = false;
+}
+
+function safeExternalUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return ["https:", "http:"].includes(url.protocol) ? url.toString() : null;
+  } catch { return null; }
+}
+
+function makeProfileSlug(value) {
+  return String(value || "portfolio").toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "").slice(0, 49) || "portfolio";
+}
+
+async function loadMemberExperience() {
+  const { data, error } = await supabase.from("work_experience")
+    .select("id, company, role, description, start_date, end_date, is_current, sort_order")
+    .eq("user_id", currentUser.id).order("sort_order", { ascending: true })
+    .order("start_date", { ascending: false });
+  if (error) throw error;
+  memberExperience = data || [];
+}
+
+function renderMemberExperience(target) {
+  if (!target) return;
+  target.replaceChildren();
+  if (!memberExperience.length) {
+    const empty = document.createElement("p"); empty.className = "prototype-note";
+    empty.textContent = "Your experience will appear here. Add roles, internships, volunteer work, or meaningful projects.";
+    target.append(empty); return;
+  }
+  memberExperience.forEach((item) => {
+    const row = document.createElement("article"); row.className = "experience-entry";
+    const heading = document.createElement("div");
+    const role = document.createElement("h3"); role.textContent = item.role;
+    const company = document.createElement("p"); company.className = "business"; company.textContent = item.company;
+    const dates = document.createElement("p"); dates.className = "prototype-note";
+    dates.textContent = [item.start_date, item.is_current ? "Present" : item.end_date].filter(Boolean).join(" — ") || "Dates not specified";
+    heading.append(role, company, dates); row.append(heading);
+    if (item.description) { const desc = document.createElement("p"); desc.textContent = item.description; row.append(desc); }
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "text-link experience-remove"; remove.textContent = "Remove";
+    remove.onclick = async () => {
+      remove.disabled = true;
+      const { error } = await supabase.from("work_experience").delete().eq("id", item.id).eq("user_id", currentUser.id);
+      if (error) { toast(error.message || "Couldn't remove experience."); remove.disabled = false; return; }
+      memberExperience = memberExperience.filter((entry) => entry.id !== item.id); renderMemberExperience(target);
+    };
+    row.append(remove); target.append(row);
+  });
+}
+
+async function initializeMemberProfileEditor(content) {
+  const form = content.querySelector("#memberProfileForm");
+  if (!form || !currentUser?.id || !currentProfile) return;
+  const fields = {
+    display_name: currentProfile.display_name || "", headline: currentProfile.headline || "",
+    username: currentProfile.username || "", location: currentProfile.location || "",
+    bio: currentProfile.bio || "", skills: (currentProfile.skills || []).join(", "),
+    website_url: currentProfile.website_url || "", linkedin: currentProfile.social_links?.linkedin || "",
+    github: currentProfile.social_links?.github || "", profile_visibility: currentProfile.profile_visibility || "private",
+  };
+  Object.entries(fields).forEach(([name, value]) => { const field = form.elements.namedItem(name); if (field) field.value = value; });
+  const avatar = content.querySelector("#memberAvatarPreview");
+  if (currentProfile.avatar_url && avatar) { avatar.src = currentProfile.avatar_url; avatar.hidden = false; }
+  const resumeStatus = content.querySelector("#memberResumeStatus");
+  if (resumeStatus) {
+    const { data: resumeData, error: resumeError } = await supabase.from("member_documents").select("resume_path").eq("user_id", currentUser.id).maybeSingle();
+    if (resumeError) throw resumeError;
+    memberResumePath = resumeData?.resume_path || null;
+    if (memberResumePath) {
+      resumeStatus.textContent = "A resume is saved privately. Upload a new file to replace it. ";
+      const download = document.createElement("button"); download.type = "button"; download.className = "text-link"; download.textContent = "Open saved resume";
+      download.onclick = async () => { const { data, error } = await supabase.storage.from("member-resumes").createSignedUrl(memberResumePath, 60);
+        if (error) { toast(error.message || "Couldn't open resume."); return; } window.open(data.signedUrl, "_blank", "noopener,noreferrer"); };
+      resumeStatus.append(download);
+    }
+  }
+  const publicLink = content.querySelector("#profilePublicLink");
+  if (publicLink && currentProfile.username && currentProfile.profile_visibility === "public") {
+    publicLink.href = "#profile/" + encodeURIComponent(currentProfile.username); publicLink.hidden = false;
+  }
+  try { await loadMemberExperience(); renderMemberExperience(content.querySelector("#experienceList")); }
+  catch (error) { setInlineNotice(content.querySelector("#experienceNotice"), error.message || "Experience couldn't be loaded.", "error"); }
+
+  const avatarInput = content.querySelector("#memberAvatarFile");
+  avatarInput.onchange = () => {
+    const file = avatarInput.files?.[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
+      avatarInput.value = ""; setInlineNotice(content.querySelector("#memberProfileNotice"), "Choose a JPG, PNG, or WebP image under 5 MB.", "error");
+    }
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault(); if (!form.reportValidity()) return;
+    const submit = content.querySelector("#saveMemberProfile"); const notice = content.querySelector("#memberProfileNotice");
+    submit.disabled = true; notice.hidden = true;
+    try {
+      const values = new FormData(form); let avatarUrl = currentProfile.avatar_url; let resumePath = memberResumePath;
+      const avatarFile = values.get("avatar");
+      if (avatarFile instanceof File && avatarFile.size) {
+        const path = `${currentUser.id}/avatar-${Date.now()}.${avatarFile.name.split(".").pop().toLowerCase()}`;
+        const { error } = await supabase.storage.from("profile-avatars").upload(path, avatarFile, { upsert: true, contentType: avatarFile.type });
+        if (error) throw error;
+        avatarUrl = supabase.storage.from("profile-avatars").getPublicUrl(path).data.publicUrl;
+      }
+      const resumeFile = values.get("resume");
+      if (resumeFile instanceof File && resumeFile.size) {
+        const ext = resumeFile.name.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
+        if (resumeFile.size > 10 * 1024 * 1024 || (ext === "pdf" && resumeFile.type !== "application/pdf") || (ext === "docx" && !resumeFile.name.toLowerCase().endsWith(".docx"))) throw new Error("Upload a PDF or DOCX resume under 10 MB.");
+        const path = `${currentUser.id}/resume-${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from("member-resumes").upload(path, resumeFile, { upsert: true, contentType: resumeFile.type || (ext === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document") });
+        if (error) throw error; resumePath = path;
+      }
+      const payload = {
+        display_name: String(values.get("display_name") || "").trim(),
+        headline: String(values.get("headline") || "").trim() || null,
+        username: String(values.get("username") || "").trim().toLowerCase() || null,
+        location: String(values.get("location") || "").trim() || null,
+        bio: String(values.get("bio") || "").trim() || null,
+        skills: parseSkills(values.get("skills")),
+        website_url: safeExternalUrl(values.get("website_url")),
+        social_links: { linkedin: safeExternalUrl(values.get("linkedin")), github: safeExternalUrl(values.get("github")) },
+        avatar_url: avatarUrl,
+        profile_visibility: values.get("profile_visibility") === "public" ? "public" : "private",
+        updated_at: new Date().toISOString(),
+      };
+      if (resumePath && resumePath !== memberResumePath) {
+        const { error: resumeMetaError } = await supabase.from("member_documents").upsert({ user_id: currentUser.id, resume_path: resumePath, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (resumeMetaError) throw resumeMetaError;
+        memberResumePath = resumePath;
+      }
+      const { data, error } = await supabase.from("profiles").update(payload).eq("id", currentUser.id)
+        .select("id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at").single();
+      if (error) { if (error.code === "23505") throw new Error("That username is already in use."); throw error; }
+      currentProfile = data;
+      if (avatar && data.avatar_url) { avatar.src = data.avatar_url; avatar.hidden = false; }
+      if (publicLink && data.username && data.profile_visibility === "public") { publicLink.href = "#profile/" + encodeURIComponent(data.username); publicLink.hidden = false; }
+      else if (publicLink) publicLink.hidden = true;
+      setInlineNotice(notice, "Profile saved.", "success");
+    } catch (error) { console.error("Profile save failed", error); setInlineNotice(notice, error.message || "Couldn't save your profile.", "error"); }
+    finally { submit.disabled = false; }
+  };
+
+  const experienceForm = content.querySelector("#experienceForm");
+  experienceForm.onsubmit = async (event) => {
+    event.preventDefault(); if (!experienceForm.reportValidity()) return;
+    const values = new FormData(experienceForm); const submit = experienceForm.querySelector('[type="submit"]'); submit.disabled = true;
+    try {
+      const { data, error } = await supabase.from("work_experience").insert({
+        user_id: currentUser.id, role: String(values.get("role") || "").trim(), company: String(values.get("company") || "").trim(),
+        start_date: values.get("start_date") || null, end_date: values.get("is_current") === "on" ? null : values.get("end_date") || null,
+        is_current: values.get("is_current") === "on", description: String(values.get("description") || "").trim() || null,
+        sort_order: memberExperience.length,
+      }).select("id, company, role, description, start_date, end_date, is_current, sort_order").single();
+      if (error) throw error; memberExperience.push(data); renderMemberExperience(content.querySelector("#experienceList")); experienceForm.reset();
+      setInlineNotice(content.querySelector("#experienceNotice"), "Experience added.", "success");
+    } catch (error) { setInlineNotice(content.querySelector("#experienceNotice"), error.message || "Couldn't add experience.", "error"); }
+    finally { submit.disabled = false; }
+  };
+  const currentCheckbox = content.querySelector("#experienceCurrent");
+  const endDate = content.querySelector("#experienceEnd");
+  currentCheckbox.onchange = () => { endDate.disabled = currentCheckbox.checked; if (currentCheckbox.checked) endDate.value = ""; };
+}
+
+async function loadMemberPortfolio() {
+  const { data, error } = await supabase.from("portfolios").select("id, user_id, slug, title, introduction, theme, layout, published")
+    .eq("user_id", currentUser.id).maybeSingle();
+  if (error) throw error; memberPortfolio = data;
+  if (!data) { memberPortfolioItems = []; return; }
+  const result = await supabase.from("portfolio_items").select("id, title, summary, body, external_url, skills, sort_order, featured, published")
+    .eq("portfolio_id", data.id).order("sort_order", { ascending: true }).order("created_at", { ascending: false });
+  if (result.error) throw result.error; memberPortfolioItems = result.data || [];
+}
+
+function renderPortfolioItems(target) {
+  if (!target) return; target.replaceChildren();
+  if (!memberPortfolioItems.length) { const empty = document.createElement("p"); empty.className = "prototype-note"; empty.textContent = "Your projects and case studies will appear here. Start with one piece of work you are proud of."; target.append(empty); return; }
+  memberPortfolioItems.forEach((item) => {
+    const card = document.createElement("article"); card.className = "portfolio-item-row";
+    const title = document.createElement("h3"); title.textContent = item.title;
+    const summary = document.createElement("p"); summary.textContent = item.summary || item.body || "Add a summary to tell the story behind this work.";
+    card.append(title, summary);
+    if (item.external_url) { const link = document.createElement("a"); link.className = "text-link"; link.href = item.external_url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Open project ↗"; card.append(link); }
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "text-link experience-remove"; remove.textContent = "Remove";
+    remove.onclick = async () => { remove.disabled = true; const { error } = await supabase.from("portfolio_items").delete().eq("id", item.id); if (error) { toast(error.message); remove.disabled = false; return; } memberPortfolioItems = memberPortfolioItems.filter((entry) => entry.id !== item.id); renderPortfolioItems(target); renderPortfolioPreview(document.querySelector("#portfolioLivePreview")); };
+    card.append(remove); target.append(card);
+  });
+}
+
+function renderPortfolioPreview(target) {
+  if (!target) return; target.replaceChildren();
+  const title = document.createElement("h2"); title.textContent = memberPortfolio?.title || "My portfolio";
+  const intro = document.createElement("p"); intro.textContent = memberPortfolio?.introduction || "Your introduction will appear here.";
+  target.dataset.theme = memberPortfolio?.theme || "editorial"; target.dataset.layout = memberPortfolio?.layout || "grid";
+  target.append(title, intro);
+  const grid = document.createElement("div"); grid.className = "portfolio-preview-grid";
+  memberPortfolioItems.forEach((item) => { const card = document.createElement("article"); card.className = "portfolio-preview-card"; const h = document.createElement("h3"); h.textContent = item.title; const p = document.createElement("p"); p.textContent = item.summary || ""; card.append(h,p); grid.append(card); });
+  if (!memberPortfolioItems.length) { const empty = document.createElement("p"); empty.className = "prototype-note"; empty.textContent = "Add a project to see how your portfolio comes together."; grid.append(empty); }
+  target.append(grid);
+}
+
+async function initializePortfolioStudio(content) {
+  if (!currentUser?.id) return;
+  const notice = content.querySelector("#portfolioNotice");
+  try { await loadMemberPortfolio(); }
+  catch (error) { setInlineNotice(notice, error.message || "Portfolio couldn't be loaded.", "error"); return; }
+  const settings = content.querySelector("#portfolioSettingsForm");
+  if (memberPortfolio) {
+    settings.elements.title.value = memberPortfolio.title || "My portfolio";
+    settings.elements.slug.value = memberPortfolio.slug;
+    settings.elements.introduction.value = memberPortfolio.introduction || "";
+    settings.elements.theme.value = memberPortfolio.theme || "editorial";
+    settings.elements.layout.value = memberPortfolio.layout || "grid";
+    settings.elements.published.checked = Boolean(memberPortfolio.published);
+  } else {
+    settings.elements.slug.value = makeProfileSlug(currentProfile?.username || currentProfile?.display_name || "my-portfolio");
+  }
+  const status = content.querySelector("#portfolioStatus"); status.textContent = memberPortfolio?.published ? "Published" : "Draft";
+  const shareLink = content.querySelector("#portfolioShareLink");
+  if (shareLink && memberPortfolio?.published) { shareLink.href = "#portfolio/" + memberPortfolio.slug; shareLink.hidden = false; }
+  settings.onsubmit = async (event) => {
+    event.preventDefault(); if (!settings.reportValidity()) return;
+    const values = new FormData(settings); const button = content.querySelector("#savePortfolioSettings"); button.disabled = true; notice.hidden = true;
+    try {
+      const wantsPublished = values.get("published") === "on";
+      if (wantsPublished && currentProfile?.profile_visibility !== "public") {
+        throw new Error("Make your member profile public before publishing your portfolio. You can change this in the Profile tab.");
+      }
+      const payload = { user_id: currentUser.id, title: String(values.get("title") || "").trim(), slug: makeProfileSlug(values.get("slug")), introduction: String(values.get("introduction") || "").trim() || null, theme: values.get("theme"), layout: values.get("layout"), published: wantsPublished, updated_at: new Date().toISOString() };
+      const query = memberPortfolio ? supabase.from("portfolios").update(payload).eq("id", memberPortfolio.id) : supabase.from("portfolios").insert(payload);
+      const { data, error } = await query.select("id, user_id, slug, title, introduction, theme, layout, published").single();
+      if (error) { if (error.code === "23505") throw new Error("That portfolio URL is already taken. Choose another slug."); throw error; }
+      memberPortfolio = data; status.textContent = data.published ? "Published" : "Draft";
+      setInlineNotice(notice, data.published ? "Portfolio saved and published." : "Portfolio saved as a draft.", "success");
+      renderPortfolioPreview(content.querySelector("#portfolioLivePreview"));
+      const share = content.querySelector("#portfolioShareLink");
+      if (share && data.published) { share.href = "#portfolio/" + data.slug; share.hidden = false; }
+      else if (share) share.hidden = true;
+    } catch (error) { setInlineNotice(notice, error.message || "Couldn't save portfolio.", "error"); }
+    finally { button.disabled = false; }
+  };
+  const itemForm = content.querySelector("#portfolioItemForm");
+  itemForm.onsubmit = async (event) => {
+    event.preventDefault(); if (!memberPortfolio) { setInlineNotice(content.querySelector("#portfolioItemNotice"), "Save your portfolio settings first.", "error"); return; }
+    if (!itemForm.reportValidity()) return;
+    const values = new FormData(itemForm); const button = itemForm.querySelector('[type="submit"]'); button.disabled = true;
+    try {
+      const externalUrl = safeExternalUrl(values.get("external_url"));
+      if (values.get("external_url") && !externalUrl) throw new Error("Enter a valid http or https project link.");
+      const { data, error } = await supabase.from("portfolio_items").insert({ portfolio_id: memberPortfolio.id, title: String(values.get("title") || "").trim(), summary: String(values.get("summary") || "").trim() || null, body: String(values.get("body") || "").trim() || null, external_url: externalUrl, skills: parseSkills(values.get("skills")), sort_order: memberPortfolioItems.length, published: true }).select("id, title, summary, body, external_url, skills, sort_order, featured, published").single();
+      if (error) throw error; memberPortfolioItems.push(data); renderPortfolioItems(content.querySelector("#portfolioItemsList")); renderPortfolioPreview(content.querySelector("#portfolioLivePreview")); itemForm.reset(); setInlineNotice(content.querySelector("#portfolioItemNotice"), "Project added to your portfolio.", "success");
+    } catch (error) { setInlineNotice(content.querySelector("#portfolioItemNotice"), error.message || "Couldn't add project.", "error"); }
+    finally { button.disabled = false; }
+  };
+  renderPortfolioItems(content.querySelector("#portfolioItemsList")); renderPortfolioPreview(content.querySelector("#portfolioLivePreview"));
+}
+
+async function initializePublicProfileRoute(route) {
+  const username = decodeURIComponent(route.slice("#profile/".length));
+  const target = document.querySelector("#publicPortfolioContent"); if (!target) return;
+  target.replaceChildren(); const loading = document.createElement("p"); loading.className = "prototype-note"; loading.textContent = "Loading profile…"; target.append(loading);
+  try {
+    const { data: profile, error } = await supabase.from("profiles")
+      .select("id, display_name, username, avatar_url, headline, bio, skills, location, website_url, social_links")
+      .eq("username", username).eq("profile_visibility", "public").maybeSingle();
+    if (error) throw error; if (!profile) throw new Error("This profile isn't public or doesn't exist.");
+    const [experienceResult, portfolioResult] = await Promise.all([
+      supabase.from("work_experience").select("company, role, description, start_date, end_date, is_current, sort_order")
+        .eq("user_id", profile.id).order("sort_order", { ascending: true }),
+      supabase.from("portfolios").select("slug, title").eq("user_id", profile.id).eq("published", true).maybeSingle(),
+    ]);
+    if (experienceResult.error) throw experienceResult.error; if (portfolioResult.error) throw portfolioResult.error;
+    target.replaceChildren(); target.dataset.theme = "editorial"; target.dataset.layout = "grid";
+    const hero = document.createElement("header"); hero.className = "public-profile-hero";
+    if (profile.avatar_url) { const avatar = document.createElement("img"); avatar.src = profile.avatar_url; avatar.alt = ""; avatar.className = "public-profile-avatar"; hero.append(avatar); }
+    const name = document.createElement("h1"); name.textContent = profile.display_name || "DBBLE member";
+    const headline = document.createElement("p"); headline.className = "public-profile-headline"; headline.textContent = profile.headline || "";
+    const location = document.createElement("p"); location.className = "prototype-note"; location.textContent = profile.location || "";
+    const bio = document.createElement("p"); bio.className = "public-portfolio-intro"; bio.textContent = profile.bio || "";
+    hero.append(name, headline, location, bio); target.append(hero);
+    const links = document.createElement("nav"); links.className = "public-profile-links"; links.setAttribute("aria-label", "Professional links");
+    [["Website",profile.website_url],["LinkedIn",profile.social_links?.linkedin],["GitHub",profile.social_links?.github]].forEach(([label,value]) => { const url = safeExternalUrl(value); if (!url) return; const a = document.createElement("a"); a.className = "text-link"; a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = label + " ↗"; links.append(a); });
+    if (links.childElementCount) target.append(links);
+    if (profile.skills?.length) { const section = document.createElement("section"); section.className = "public-portfolio-section"; const h = document.createElement("h2"); h.textContent = "Capabilities"; const row = document.createElement("div"); row.className = "skill-row"; profile.skills.forEach((skill) => { const item = document.createElement("span"); item.className = "skill"; item.textContent = skill; row.append(item); }); section.append(h,row); target.append(section); }
+    if (experienceResult.data?.length) { const section = document.createElement("section"); section.className = "public-portfolio-section"; const h = document.createElement("h2"); h.textContent = "Experience"; section.append(h); experienceResult.data.forEach((item) => { const entry = document.createElement("article"); entry.className = "experience-entry"; const role = document.createElement("h3"); role.textContent = item.role; const company = document.createElement("p"); company.textContent = item.company; const desc = document.createElement("p"); desc.textContent = item.description || ""; entry.append(role,company,desc); section.append(entry); }); target.append(section); }
+    if (portfolioResult.data) { const a = document.createElement("a"); a.className = "btn btn-primary"; a.href = "#portfolio/" + portfolioResult.data.slug; a.textContent = "Explore portfolio"; target.append(a); }
+  } catch (error) { target.replaceChildren(); const message = document.createElement("p"); message.className = "empty"; message.textContent = error.message || "This profile couldn't be loaded."; target.append(message); }
+}
+
+async function initializePublicPortfolioRoute(route) {
+  const slug = route.slice("#portfolio/".length);
+  const target = document.querySelector("#publicPortfolioContent"); if (!target) return;
+  target.replaceChildren(); const loading = document.createElement("p"); loading.className = "prototype-note"; loading.textContent = "Loading portfolio…"; target.append(loading);
+  try {
+    const { data: portfolio, error } = await supabase.from("portfolios").select("id, user_id, slug, title, introduction, theme, layout, published")
+      .eq("slug", slug).eq("published", true).maybeSingle();
+    if (error) throw error; if (!portfolio) throw new Error("This portfolio isn't available.");
+    const [profileResult, itemsResult, experienceResult] = await Promise.all([
+      supabase.from("profiles").select("id, display_name, username, avatar_url, headline, bio, skills, location, website_url, social_links")
+        .eq("id", portfolio.user_id).eq("profile_visibility", "public").maybeSingle(),
+      supabase.from("portfolio_items").select("id, title, summary, body, external_url, skills, sort_order, featured")
+        .eq("portfolio_id", portfolio.id).eq("published", true).order("sort_order", { ascending: true }),
+      supabase.from("work_experience").select("company, role, description, start_date, end_date, is_current, sort_order")
+        .eq("user_id", portfolio.user_id).order("sort_order", { ascending: true }),
+    ]);
+    if (profileResult.error) throw profileResult.error; if (!profileResult.data) throw new Error("This profile isn't public.");
+    if (itemsResult.error) throw itemsResult.error; if (experienceResult.error) throw experienceResult.error;
+    const profile = profileResult.data; target.replaceChildren(); target.dataset.theme = portfolio.theme; target.dataset.layout = portfolio.layout;
+    const hero = document.createElement("header"); hero.className = "public-profile-hero";
+    if (profile.avatar_url) { const avatar = document.createElement("img"); avatar.src = profile.avatar_url; avatar.alt = ""; avatar.className = "public-profile-avatar"; hero.append(avatar); }
+    const name = document.createElement("h1"); name.textContent = profile.display_name || "DBBLE member";
+    const headline = document.createElement("p"); headline.className = "public-profile-headline"; headline.textContent = profile.headline || "";
+    const title = document.createElement("h2"); title.textContent = portfolio.title;
+    const intro = document.createElement("p"); intro.className = "public-portfolio-intro"; intro.textContent = portfolio.introduction || profile.bio || "";
+    hero.append(name, headline, title, intro); target.append(hero);
+    const links = document.createElement("nav"); links.className = "public-profile-links"; links.setAttribute("aria-label", "Professional links");
+    const linkValues = [["Website",profile.website_url],["LinkedIn",profile.social_links?.linkedin],["GitHub",profile.social_links?.github]];
+    linkValues.forEach(([label,value]) => { const url = safeExternalUrl(value); if (!url) return; const a = document.createElement("a"); a.className = "text-link"; a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = label + " ↗"; links.append(a); });
+    if (links.childElementCount) target.append(links);
+    if (profile.skills?.length) { const section = document.createElement("section"); section.className = "public-portfolio-section"; const h = document.createElement("h2"); h.textContent = "Capabilities"; const row = document.createElement("div"); row.className = "skill-row"; profile.skills.forEach((skill) => { const item = document.createElement("span"); item.className = "skill"; item.textContent = skill; row.append(item); }); section.append(h,row); target.append(section); }
+    const work = document.createElement("section"); work.className = "public-portfolio-section"; const workHeading = document.createElement("h2"); workHeading.textContent = "Selected work"; const grid = document.createElement("div"); grid.className = "portfolio-preview-grid";
+    (itemsResult.data || []).forEach((item) => { const card = document.createElement("article"); card.className = "portfolio-preview-card"; const h = document.createElement("h3"); h.textContent = item.title; const p = document.createElement("p"); p.textContent = item.summary || item.body || ""; card.append(h,p); if (item.external_url) { const a = document.createElement("a"); a.className = "text-link"; a.href = item.external_url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "View project ↗"; card.append(a); } grid.append(card); });
+    if (!grid.childElementCount) { const empty = document.createElement("p"); empty.className = "prototype-note"; empty.textContent = "Projects are being added."; grid.append(empty); } work.append(workHeading,grid); target.append(work);
+    if (experienceResult.data?.length) { const section = document.createElement("section"); section.className = "public-portfolio-section"; const h = document.createElement("h2"); h.textContent = "Experience"; section.append(h); experienceResult.data.forEach((item) => { const entry = document.createElement("article"); entry.className = "experience-entry"; const role = document.createElement("h3"); role.textContent = item.role; const company = document.createElement("p"); company.textContent = item.company; const desc = document.createElement("p"); desc.textContent = item.description || ""; entry.append(role,company,desc); section.append(entry); }); target.append(section); }
+  } catch (error) {
+    target.replaceChildren(); const message = document.createElement("p"); message.className = "empty"; message.textContent = error.message || "This portfolio couldn't be loaded."; target.append(message);
+  }
+}
+
 function initializeTalentRoute() {
   const content = document.querySelector("#workspaceContent");
   const name = document.querySelector("#talentWorkspaceName");
@@ -2734,6 +3086,7 @@ function initializeTalentRoute() {
     applications: "workspace-applications-template",
     completed: "workspace-completed-template",
     profile: "workspace-profile-template",
+    portfolio: "workspace-portfolio-template",
   };
   let selectedTab = tabs[0];
   const showTab = (tab) => {
@@ -2744,6 +3097,11 @@ function initializeTalentRoute() {
 
     if (tabName === "profile") {
       renderTalentWorkspaceTab(tabName, content);
+      void initializeMemberProfileEditor(content);
+      return;
+    }
+    if (tabName === "portfolio") {
+      void initializePortfolioStudio(content);
       return;
     }
 
@@ -2948,7 +3306,7 @@ async function ensureProfileExists(user) {
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "id, display_name, username, avatar_url, bio, account_type, skills, onboarding_completed_at",
+      "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at",
     )
     .eq("id", user.id)
     .single();
@@ -2968,7 +3326,7 @@ async function ensureProfileExists(user) {
       })
       .eq("id", user.id)
       .select(
-        "id, display_name, username, avatar_url, bio, account_type, skills, onboarding_completed_at",
+        "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at",
       )
       .single();
     if (updateError) throw updateError;
@@ -3402,7 +3760,7 @@ function initializeOnboardingRoute() {
         .update(profilePayload)
         .eq("id", currentUser.id)
         .select(
-          "id, display_name, username, avatar_url, bio, account_type, skills, onboarding_completed_at",
+          "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, onboarding_completed_at",
         )
         .single();
       if (profileError) {
@@ -3435,6 +3793,8 @@ function initializeActiveRoute(route) {
   if (route === "#home") initializeHomeRoute();
   else if (route === "#marketplace") initializeMarketplaceRoute();
   else if (route.startsWith("#project/")) initializeProjectRoute(route);
+  else if (route.startsWith("#portfolio/")) initializePublicPortfolioRoute(route);
+  else if (route.startsWith("#profile/")) initializePublicProfileRoute(route);
   else if (route.startsWith("#collaboration/")) initializeCollaborationRoute(route);
   else if (route === "#talent") initializeTalentRoute();
   else if (route === "#business") initializeBusinessRoute();

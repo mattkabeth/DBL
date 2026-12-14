@@ -530,7 +530,17 @@
                 aria-controls="workspaceContent"
                 data-workspace-tab="profile"
               >
-                Profile &amp; skills
+                Profile
+              </button>
+              <button
+                class="tab"
+                id="talent-tab-portfolio"
+                role="tab"
+                aria-selected="false"
+                aria-controls="workspaceContent"
+                data-workspace-tab="portfolio"
+              >
+                Portfolio studio
               </button>
             </div>
           </div>
@@ -1030,17 +1040,91 @@
     </template>
 
     <template id="workspace-profile-template">
-      <div class="panel">
-        <span class="eyebrow">Your profile</span>
-        <h2 id="talentProfileName">Your profile</h2>
-        <p id="talentProfileBio" class="business"></p>
-        <h3>Skills</h3>
-        <div id="talentProfileSkills" class="skill-row"></div>
-      </div>
-      <aside class="panel">
-        <span class="eyebrow">How businesses see you</span>
-        <p class="prototype-note" data-profile-summary>Your bio and listed skills help businesses understand what you can contribute when they review your application.</p>
-      </aside>
+      <section class="profile-editor panel">
+        <div class="profile-editor-heading">
+          <div><span class="eyebrow">Professional identity</span><h2>Build your profile</h2><p class="business">Give businesses a clear picture of your strengths, experience, and the work you want to do.</p></div>
+          <a class="text-link" id="profilePublicLink" href="#" target="_blank" rel="noopener noreferrer" hidden>View public profile ↗</a>
+        </div>
+        <form id="memberProfileForm" class="profile-form">
+          <div class="profile-avatar-row">
+            <img id="memberAvatarPreview" class="profile-avatar-preview" alt="Profile picture preview" hidden />
+            <div class="form-group"><label for="memberAvatarFile">Profile picture</label><input class="field" id="memberAvatarFile" name="avatar" type="file" accept="image/png,image/jpeg,image/webp" /><span class="prototype-note">JPG, PNG, or WebP. Up to 5 MB.</span></div>
+          </div>
+          <div class="profile-fields-grid">
+            <div class="form-group"><label for="memberDisplayName">Display name</label><input class="field" id="memberDisplayName" name="display_name" maxlength="80" required /></div>
+            <div class="form-group"><label for="memberHeadline">Professional headline</label><input class="field" id="memberHeadline" name="headline" maxlength="120" placeholder="Frontend developer · Product designer" /></div>
+            <div class="form-group"><label for="memberUsername">Username</label><input class="field" id="memberUsername" name="username" minlength="3" maxlength="24" pattern="[a-z0-9_]{3,24}" /></div>
+            <div class="form-group"><label for="memberLocation">Location</label><input class="field" id="memberLocation" name="location" maxlength="100" placeholder="City, region" /></div>
+            <div class="form-group profile-field-wide"><label for="memberBio">About</label><textarea class="field textarea" id="memberBio" name="bio" maxlength="1200" rows="4" placeholder="What do you do well? What are you interested in building?"></textarea></div>
+            <div class="form-group profile-field-wide"><label for="memberSkills">Core skills</label><input class="field" id="memberSkills" name="skills" placeholder="JavaScript, React, UX research" /><span class="prototype-note">Separate skills with commas. Up to 20.</span></div>
+            <div class="form-group"><label for="memberWebsite">Website</label><input class="field" id="memberWebsite" name="website_url" type="url" placeholder="https://" /></div>
+            <div class="form-group"><label for="memberLinkedIn">LinkedIn</label><input class="field" id="memberLinkedIn" name="linkedin" type="url" placeholder="https://linkedin.com/in/…" /></div>
+            <div class="form-group"><label for="memberGitHub">GitHub</label><input class="field" id="memberGitHub" name="github" type="url" placeholder="https://github.com/…" /></div>
+            <div class="form-group"><label for="memberResume">Resume (PDF or DOCX)</label><input class="field" id="memberResume" name="resume" type="file" accept="application/pdf,.docx" /><span class="prototype-note" id="memberResumeStatus">Private to you unless you choose to share it.</span></div>
+          </div>
+          <div class="form-group profile-visibility-row"><label for="memberVisibility">Profile visibility</label><select class="field" id="memberVisibility" name="profile_visibility"><option value="private">Private — only visible in relevant account workflows</option><option value="public">Public — discoverable by anyone with your profile link</option></select></div>
+          <div class="profile-form-actions"><button class="btn btn-primary" type="submit" id="saveMemberProfile">Save profile</button><p class="form-notice" id="memberProfileNotice" role="status" aria-live="polite" hidden></p></div>
+        </form>
+      </section>
+      <section class="panel experience-panel">
+        <div class="section-head"><div><span class="eyebrow">Career history</span><h2>Experience</h2></div></div>
+        <div id="experienceList" class="experience-list"><p class="prototype-note">Loading experience…</p></div>
+        <form id="experienceForm" class="experience-form">
+          <h3>Add experience</h3>
+          <div class="profile-fields-grid">
+            <div class="form-group"><label for="experienceRole">Role</label><input class="field" id="experienceRole" name="role" maxlength="120" required /></div>
+            <div class="form-group"><label for="experienceCompany">Company or organization</label><input class="field" id="experienceCompany" name="company" maxlength="120" required /></div>
+            <div class="form-group"><label for="experienceStart">Start date</label><input class="field" id="experienceStart" name="start_date" type="date" /></div>
+            <div class="form-group"><label for="experienceEnd">End date</label><input class="field" id="experienceEnd" name="end_date" type="date" /></div>
+            <div class="form-group profile-field-wide"><label for="experienceDescription">What did you do?</label><textarea class="field textarea" id="experienceDescription" name="description" rows="3" maxlength="1200"></textarea></div>
+          </div>
+          <label class="experience-current"><input type="checkbox" name="is_current" id="experienceCurrent" /> I currently work here</label>
+          <button class="btn btn-secondary" type="submit">Add experience</button>
+          <p class="form-notice" id="experienceNotice" role="status" hidden></p>
+        </form>
+      </section>
+    </template>
+
+    <template id="workspace-portfolio-template">
+      <section class="panel portfolio-studio">
+        <div class="profile-editor-heading"><div><span class="eyebrow">Portfolio studio</span><h2>Your work, presented well.</h2><p class="business">Build a shareable portfolio from your projects. Choose a visual direction and let DBBLE handle the layout.</p></div><span class="portfolio-status" id="portfolioStatus">Draft</span></div>
+        <form id="portfolioSettingsForm" class="profile-form">
+          <div class="profile-fields-grid">
+            <div class="form-group"><label for="portfolioTitle">Portfolio title</label><input class="field" id="portfolioTitle" name="title" maxlength="100" value="My portfolio" required /></div>
+            <div class="form-group"><label for="portfolioSlug">Public URL slug</label><input class="field" id="portfolioSlug" name="slug" maxlength="49" pattern="[a-z0-9][a-z0-9-]{2,48}" placeholder="your-name" required /><span class="prototype-note">dbble.dev/#portfolio/your-slug</span></div>
+            <div class="form-group profile-field-wide"><label for="portfolioIntroduction">Introduction</label><textarea class="field textarea" id="portfolioIntroduction" name="introduction" rows="3" maxlength="1000" placeholder="A short introduction to your work and approach."></textarea></div>
+            <div class="form-group"><label for="portfolioTheme">Visual style</label><select class="field" id="portfolioTheme" name="theme"><option value="editorial">Editorial — confident typography, generous space</option><option value="minimal">Minimal — clean and restrained</option><option value="studio">Studio — image-led project presentation</option><option value="botanical">Botanical — DBBLE forest and linen palette</option></select></div>
+            <div class="form-group"><label for="portfolioLayout">Project layout</label><select class="field" id="portfolioLayout" name="layout"><option value="grid">Balanced grid</option><option value="case-study">Case study — one project at a time</option><option value="masonry">Masonry — varied project cards</option></select></div>
+          </div>
+          <label class="experience-current"><input type="checkbox" id="portfolioPublished" name="published" /> Publish portfolio publicly</label>
+          <button class="btn btn-primary" id="savePortfolioSettings" type="submit">Save portfolio</button>
+          <p class="form-notice" id="portfolioNotice" role="status" hidden></p>
+        </form>
+      </section>
+      <section class="panel portfolio-project-editor">
+        <div class="section-head"><div><span class="eyebrow">Your work</span><h2>Projects and case studies</h2></div></div>
+        <div id="portfolioItemsList" class="portfolio-items-list"><p class="prototype-note">Loading portfolio…</p></div>
+        <form id="portfolioItemForm" class="experience-form">
+          <h3>Add a project</h3>
+          <div class="profile-fields-grid">
+            <div class="form-group"><label for="portfolioItemTitle">Project title</label><input class="field" id="portfolioItemTitle" name="title" maxlength="140" required /></div>
+            <div class="form-group"><label for="portfolioItemUrl">Project link</label><input class="field" id="portfolioItemUrl" name="external_url" type="url" placeholder="https://" /></div>
+            <div class="form-group profile-field-wide"><label for="portfolioItemSummary">Short summary</label><textarea class="field textarea" id="portfolioItemSummary" name="summary" rows="2" maxlength="300"></textarea></div>
+            <div class="form-group profile-field-wide"><label for="portfolioItemBody">Case study / details</label><textarea class="field textarea" id="portfolioItemBody" name="body" rows="4" maxlength="4000" placeholder="The problem, your role, process, and outcome."></textarea></div>
+            <div class="form-group profile-field-wide"><label for="portfolioItemSkills">Skills used</label><input class="field" id="portfolioItemSkills" name="skills" placeholder="Research, React, UI design" /></div>
+          </div>
+          <button class="btn btn-secondary" type="submit">Add to portfolio</button>
+          <p class="form-notice" id="portfolioItemNotice" role="status" hidden></p>
+        </form>
+      </section>
+      <section class="panel portfolio-preview-panel"><div class="section-head"><div><span class="eyebrow">Live composition</span><h2>Portfolio preview</h2></div></div><div id="portfolioLivePreview" class="portfolio-live-preview"><p class="prototype-note">Your portfolio preview will appear here.</p></div><a class="text-link" id="portfolioShareLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open published portfolio ↗</a></section>
+    </template>
+
+    <template id="portfolio-public-template">
+      <main class="container public-portfolio-page">
+        <header class="public-portfolio-header"><a class="brand" href="#home"><span class="brand-bars"><i></i><i></i><i></i></span><span>DBBLE</span></a><span class="eyebrow">Portfolio</span></header>
+        <section id="publicPortfolioContent" class="public-portfolio-content" aria-live="polite"><p class="prototype-note">Loading portfolio…</p></section>
+      </main>
     </template>
 
     <template id="business-published-template">
