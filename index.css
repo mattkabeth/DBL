@@ -3054,3 +3054,7 @@ textarea.field { min-height: 112px; line-height: 1.6; }
  .social-profile-actions .btn { min-height: 42px; }
  .social-post-card { padding: 18px; }
 }
+
+
+/* Keep the compact DBBLE header mark in its original walnut accent. */
+.header .brand-bars i { background: var(--walnut) !important; }
