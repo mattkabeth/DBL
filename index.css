@@ -3213,3 +3213,18 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 .collaboration-submission-card .btn,.submission-review-controls .btn,.contribution-verification-panel .btn{border-radius:999px}
 @media(max-width:760px){.collaboration-page{padding-top:16px}.collaboration-grid{grid-template-columns:minmax(0,1fr);gap:14px}.collaboration-main-panel,.collaboration-side-panel{padding:17px;border-radius:15px}.collaboration-heading{margin-bottom:16px;padding-bottom:17px}.collaboration-sidebar{gap:12px}}
 @media(max-width:520px){.collaboration-toolbar{margin-bottom:18px}.collaboration-milestone{flex-wrap:wrap}.collaboration-milestone-action{margin-left:auto}.checklist-row{flex-wrap:nowrap;gap:6px}.checklist-item-title{flex:1 1 auto;min-width:0;font-size:11px}.checklist-claim,.checklist-add-subitem{margin-left:0;padding:5px 8px}.checklist-children{margin-left:16px;padding-left:8px}.checklist-summary{align-items:center;flex-direction:row}.collaboration-deliverable-card .deliverable-toggle-copy{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Ordered shared-plan list semantics */
+.checklist-tree{list-style:none;margin:0;padding:3px 12px 10px}
+.checklist-root-list{list-style:none}
+.checklist-children{list-style:decimal;margin-left:22px;padding-left:25px;border-left:1px solid var(--border)}
+.checklist-children>.checklist-node{padding-left:3px}
+.checklist-category{flex:0 0 auto;padding:4px 8px;border:1px solid var(--border);border-radius:999px;background:var(--surface-low);color:var(--muted);font-size:9px;line-height:1.2}
+.checklist-plan-tools{display:flex;justify-content:flex-end;padding:0 14px 8px}
+.checklist-add-step{padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-low);color:var(--charcoal);font-size:11px;cursor:pointer}
+.checklist-add-step:hover{border-color:var(--sage);background:var(--surface)}
+.checklist-order{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--muted);font-size:12px;cursor:pointer}
+.checklist-order:disabled{opacity:.25;cursor:default}
+.checklist-category-select{max-width:110px;min-width:76px;padding:5px 20px 5px 8px;border:1px solid var(--border);border-radius:999px;background:var(--surface-low);color:var(--muted);font-size:10px}
+@media(max-width:560px){.checklist-category-select{max-width:92px;min-width:68px}.checklist-order{width:23px;height:23px}.checklist-children{margin-left:12px;padding-left:18px}}

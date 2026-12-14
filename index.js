@@ -1998,7 +1998,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
   if (deliverables.length && currentUser?.id) {
     for (const [index, source] of deliverables.entries()) {
       let { data: root, error: lookupError } = await supabase.from("collaboration_checklist_items")
-        .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at")
+        .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at, category")
         .eq("deliverable_id", source.id).maybeSingle();
       if (lookupError) throw lookupError;
       let createdHere = false;
@@ -2010,7 +2010,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
         if (inserted) { root = inserted; createdHere = true; }
         else {
           const { data: racedRoot, error: racedLookupError } = await supabase.from("collaboration_checklist_items")
-            .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at")
+            .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at, category")
             .eq("deliverable_id", source.id).maybeSingle();
           if (racedLookupError) throw racedLookupError;
           root = racedRoot;
@@ -2028,7 +2028,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
       }
     }
     const { data: refreshedChecklist, error: refreshError } = await supabase.from("collaboration_checklist_items")
-      .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at")
+      .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at, category")
       .eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
     if (refreshError) throw refreshError;
     checklist = refreshedChecklist ?? [];
