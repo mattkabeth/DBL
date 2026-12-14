@@ -4494,7 +4494,7 @@ function initializePointerFluid() {
           age: 0,
           phase: direction + strandOffset * 0.8 + (Math.random() - 0.5) * 0.15,
           spin: strandOffset * 3 + (Math.random() - 0.5) * 0.75,
-          opacity: 0.0015 + Math.random() * 0.0015,
+          opacity: 0.008 + Math.random() * 0.004,
           color,
         });
       }
@@ -4522,13 +4522,22 @@ function initializePointerFluid() {
         return;
       }
 
+      const lowerBackground = app.querySelector(".workspace-head-dashboard");
+      const lowerBackgroundTop = lowerBackground
+        ? lowerBackground.getBoundingClientRect().bottom
+        : null;
+      if (lowerBackgroundTop === null || event.clientY < lowerBackgroundTop) {
+        particles.length = 0;
+        lastPoint = null;
+        context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
+        return;
+      }
+
       const point = {
         x: event.clientX,
         y: event.clientY,
       };
-      const color = getComputedStyle(document.documentElement)
-        .getPropertyValue("--pointer-fluid-color")
-        .trim();
+      const color = "#78917b";
       addTrail(point, lastPoint, color);
       lastPoint = point;
       startDrawing();
@@ -4546,6 +4555,7 @@ async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
+  initializePointerFluid();
   const savedAppearance = localStorage.getItem("dbl-appearance");
   currentTheme = appearanceModes.has(savedAppearance)
     ? savedAppearance
