@@ -3298,3 +3298,18 @@ html[data-theme="contrast"] :is(button, a, input, select, textarea):focus-visibl
 html[data-text-size="medium"] body { zoom: 1; }
 html[data-text-size="large"] body { zoom: 1.125; }
 html[data-text-size="extra-large"] body { zoom: 1.25; }
+
+/* Workspace tabs scroll horizontally only; never show a vertical scrollbar */
+.workspace-head-dashboard .workspace-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: center;
+  scrollbar-width: none;
+}
+.workspace-head-dashboard .workspace-tabs::-webkit-scrollbar {
+  height: 0;
+  width: 0;
+}
+.workspace-head-dashboard .workspace-tabs > .tab {
+  flex: 0 0 auto;
+}
