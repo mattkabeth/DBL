@@ -3067,3 +3067,33 @@ textarea.field { min-height: 112px; line-height: 1.6; }
   .header .nav-links { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); justify-content: center; gap: clamp(28px, 3vw, 48px); white-space: nowrap; }
   .header .nav-actions { margin-left: auto; flex: 0 0 auto; justify-content: flex-end; }
 }
+
+
+/* Profile visibility and resume upload controls. */
+.profile-select-wrap { position: relative; width: 100%; }
+.profile-select-wrap .field { width: 100%; appearance: none; -webkit-appearance: none; padding-right: 48px; cursor: pointer; }
+.profile-select-chevron { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); font-size: 21px; }
+.profile-visibility-row > .prototype-note { display: block; margin-top: 7px; line-height: 1.5; }
+.form-field-label { display: block; margin-bottom: 8px; color: var(--charcoal); font-size: 13px; font-weight: 600; }
+.resume-upload-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card, 16px); background: var(--surface-low); transition: border-color 160ms ease, background 160ms ease; }
+.resume-upload-card:focus-within { border-color: var(--walnut); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.resume-upload-main { display: flex; align-items: center; gap: 16px; min-height: 104px; padding: 20px 22px; cursor: pointer; }
+.resume-upload-main:hover { background: var(--sage-tint); }
+.resume-upload-icon { display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-high, var(--surface-low)); color: var(--walnut); }
+.resume-upload-icon .material-symbols-outlined { font-size: 25px; }
+.resume-upload-copy { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; }
+.resume-upload-copy strong { overflow: hidden; color: var(--charcoal); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.resume-upload-copy > span { color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+.resume-upload-action { flex: 0 0 auto; padding: 9px 13px; border: 1px solid var(--border-strong); border-radius: 9px; color: var(--charcoal); font-size: 12px; font-weight: 600; }
+.resume-upload-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 18px; border-top: 1px solid var(--border); background: var(--panel, transparent); }
+.resume-private-note { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.resume-private-note .material-symbols-outlined { font-size: 14px; }
+.resume-upload-meta .prototype-note { font-size: 11px; text-align: right; }
+.resume-upload-meta #memberResumeStatus button { margin-left: 8px; }
+@media (max-width: 520px) {
+  .resume-upload-main { gap: 11px; padding: 16px 14px; }
+  .resume-upload-icon { flex-basis: 42px; width: 42px; height: 42px; }
+  .resume-upload-action { padding: 8px 10px; }
+  .resume-upload-meta { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .resume-upload-meta .prototype-note { text-align: left; }
+}

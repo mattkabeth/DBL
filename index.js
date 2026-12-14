@@ -2832,13 +2832,32 @@ async function initializeMemberProfileEditor(content) {
     if (resumeError) throw resumeError;
     memberResumePath = resumeData?.resume_path || null;
     if (memberResumePath) {
-      resumeStatus.textContent = "A resume is saved privately. Upload a new file to replace it. ";
+      resumeStatus.textContent = "Saved resume available. Upload a new file to replace it.";
+      if (resumeFileName) resumeFileName.textContent = "Resume saved";
+      if (resumeFileHint) resumeFileHint.textContent = "Your latest resume is stored securely.";
       const download = document.createElement("button"); download.type = "button"; download.className = "text-link"; download.textContent = "Open saved resume";
       download.onclick = async () => { const { data, error } = await supabase.storage.from("member-resumes").createSignedUrl(memberResumePath, 60);
         if (error) { toast(error.message || "Couldn't open resume."); return; } window.open(data.signedUrl, "_blank", "noopener,noreferrer"); };
       resumeStatus.append(download);
     }
   }
+  const resumeInput = content.querySelector("#memberResume");
+  const resumeFileName = content.querySelector("#memberResumeFileName");
+  const resumeFileHint = content.querySelector("#memberResumeFileHint");
+  if (resumeInput) resumeInput.onchange = () => {
+    const file = resumeInput.files?.[0];
+    if (!file) { if (resumeFileName) resumeFileName.textContent = "Add your resume"; return; }
+    const validType = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".docx");
+    if (!validType || file.size > 10 * 1024 * 1024) {
+      resumeInput.value = "";
+      if (resumeFileName) resumeFileName.textContent = "Add your resume";
+      if (resumeFileHint) resumeFileHint.textContent = "PDF or DOCX · Up to 10 MB";
+      setInlineNotice(content.querySelector("#memberProfileNotice"), "Choose a PDF or DOCX resume under 10 MB.", "error");
+      return;
+    }
+    if (resumeFileName) resumeFileName.textContent = file.name;
+    if (resumeFileHint) resumeFileHint.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB · Ready to save`;
+  };
   const publicLink = content.querySelector("#profilePublicLink");
   if (publicLink && currentProfile.username && currentProfile.profile_visibility === "public") {
     publicLink.href = "#profile/" + encodeURIComponent(currentProfile.username); publicLink.hidden = false;
