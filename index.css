@@ -3103,3 +3103,9 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 .avatar-upload-card { width: 100%; }
 .profile-avatar-row .form-group { flex: 1 1 auto; min-width: 0; }
 .profile-avatar-row .profile-avatar-preview:not([hidden]) { flex: 0 0 88px; }
+
+.submission-upload-card { width: 100%; }
+.submission-upload-card > input.visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; opacity: 0 !important; }
+.submission-upload-card > input.visually-hidden:focus-visible + .resume-upload-main { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.submission-upload-card .submission-upload-status { font-size: 11px; text-align: right; }
+@media (max-width: 520px) { .submission-upload-card .resume-upload-main { gap: 11px; padding: 16px 14px; } .submission-upload-card .resume-upload-action { padding: 8px 10px; } .submission-upload-card .resume-upload-meta { align-items: flex-start; flex-direction: column; gap: 5px; } .submission-upload-card .submission-upload-status { text-align: left; } }
