@@ -3058,3 +3058,12 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 
 /* Keep the compact DBBLE header mark in its original walnut accent. */
 .header .brand-bars i { background: var(--walnut) !important; }
+
+
+/* Header alignment: brand left, primary navigation centered, actions right. */
+@media (min-width: 1025px) {
+  .header .nav { position: relative; justify-content: space-between; }
+  .header .brand { flex: 0 0 auto; }
+  .header .nav-links { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); justify-content: center; gap: clamp(28px, 3vw, 48px); white-space: nowrap; }
+  .header .nav-actions { margin-left: auto; flex: 0 0 auto; justify-content: flex-end; }
+}
