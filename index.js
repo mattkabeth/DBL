@@ -4494,7 +4494,7 @@ function initializePointerFluid() {
           age: 0,
           phase: direction + strandOffset * 0.8 + (Math.random() - 0.5) * 0.15,
           spin: strandOffset * 3 + (Math.random() - 0.5) * 0.75,
-          opacity: 0.008 + Math.random() * 0.004,
+          opacity: 0.055 + Math.random() * 0.018,
           color,
         });
       }
