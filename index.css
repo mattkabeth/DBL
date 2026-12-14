@@ -2958,3 +2958,12 @@ textarea.field { min-height: 112px; line-height: 1.6; }
   .workspace-layout > .panel, .workspace-layout > aside.panel { padding: 18px; }
   .panel { padding: 20px; }
 }
+
+
+/* Public member identity in business application review */
+.application-applicant-identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.application-applicant-avatar { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 50%; object-fit: cover; background: var(--surface-muted, #edf0eb); }
+.application-applicant-identity h3 { margin: 0; }
+.application-profile-link { color: inherit; text-decoration: none; text-underline-offset: 4px; }
+.application-profile-link:hover, .application-profile-link:focus-visible { text-decoration: underline; }
+.application-applicant-headline { margin: 5px 0 0; color: var(--text-muted, #667067); font-size: .92rem; }

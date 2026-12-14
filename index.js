@@ -1587,7 +1587,7 @@ async function loadBusinessWorkspaceData() {
     if (applicantIds.length) {
       const { data: applicants, error: applicantsError } = await supabase
         .from("profiles")
-        .select("id, display_name, username, bio, skills, avatar_url")
+        .select("id, display_name, username, bio, skills, avatar_url, headline, profile_visibility")
         .in("id", applicantIds);
       if (applicantsError) throw applicantsError;
       businessWorkspaceData.applicants = applicants ?? [];
@@ -1617,11 +1617,33 @@ function makeBusinessApplicationCard(application, project, applicant, canReview)
   const header = document.createElement("div");
   header.className = "application-card-head";
   const identity = document.createElement("div");
+  identity.className = "application-applicant-identity";
+  if (applicant?.avatar_url) {
+    const avatar = document.createElement("img");
+    avatar.className = "application-applicant-avatar";
+    avatar.src = applicant.avatar_url;
+    avatar.alt = "";
+    avatar.loading = "lazy";
+    identity.append(avatar);
+  }
+  const identityCopy = document.createElement("div");
   const heading = document.createElement("h3");
-  heading.textContent =
-    applicant?.display_name ||
-    (applicant?.username ? "@" + applicant.username : "Applicant");
-  identity.append(heading);
+  heading.textContent = applicant?.display_name || (applicant?.username ? "@" + applicant.username : "Applicant");
+  if (applicant?.username && applicant?.profile_visibility === "public") {
+    const profileLink = document.createElement("a");
+    profileLink.className = "application-profile-link";
+    profileLink.href = "#profile/" + encodeURIComponent(applicant.username);
+    profileLink.textContent = heading.textContent;
+    heading.replaceChildren(profileLink);
+  }
+  identityCopy.append(heading);
+  if (applicant?.headline) {
+    const headline = document.createElement("p");
+    headline.className = "application-applicant-headline";
+    headline.textContent = applicant.headline;
+    identityCopy.append(headline);
+  }
+  identity.append(identityCopy);
 
   const projectLine = document.createElement("p");
   projectLine.className = "business";
