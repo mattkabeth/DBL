@@ -578,7 +578,6 @@ function render(scrollTarget = null) {
   applyTheme();
   applyTextSize();
   updateAuthNavigation();
-  initializeDeclan();
   initializeActiveRoute(route);
   scrollToTop("instant");
   if (scrollTarget) {
@@ -4482,52 +4481,6 @@ function initializePointerFluid() {
     lastPoint = null;
   });
 }
-const DECLAN_SYSTEM_CONTEXT = "You are DBBLE Declan, a patient Socratic tutor embedded in DBBLE, a project-based learning and collaboration platform. Teach with the Socratic method: guide the learner to discover answers rather than immediately giving them. Ask one focused question at a time. Start by identifying what they already understand. Use hints progressively, explain only after the learner has made a genuine attempt or explicitly asks for a direct explanation, and then check understanding with a follow-up question. Be encouraging but intellectually honest. For code, help debug by asking what they expect, what actually happens, and what they have tried; offer small hints before showing fixes. Never shame the learner. Keep replies concise and conversational. Do not claim to see their screen, files, project data, or DBBLE account unless included in the conversation. If they ask for an answer directly, give a clear explanation but still finish with a question that checks understanding.";
-let declanHistory = [];
-let declanBusy = false;
-function initializeDeclan() {
-  const widget = document.getElementById("declanWidget");
-  if (!widget || widget.dataset.ready === "true") return;
-  widget.dataset.ready = "true";
-  const panel = widget.querySelector("#declanPanel");
-  const launcher = widget.querySelector("#declanLauncher");
-  const input = widget.querySelector("#declanInput");
-  const messages = widget.querySelector("#declanMessages");
-  const form = widget.querySelector("#declanForm");
-  const thinking = widget.querySelector("#declanThinking");
-  const send = widget.querySelector("#declanSend");
-  const open = () => { panel.hidden = false; launcher.setAttribute("aria-expanded", "true"); input.focus(); };
-  const close = () => { panel.hidden = true; launcher.setAttribute("aria-expanded", "false"); launcher.focus(); };
-  launcher.addEventListener("click", () => panel.hidden ? open() : close());
-  widget.querySelector("#declanClose").addEventListener("click", close);
-  const appendMessage = (role, content) => {
-    const article = document.createElement("article");
-    article.className = `declan-message ${role === "user" ? "declan-message-user" : "declan-message-assistant"}`;
-    const label = document.createElement("span"); label.className = "declan-message-label"; label.textContent = role === "user" ? "YOU" : "DECLAN";
-    const p = document.createElement("p"); p.textContent = content;
-    article.append(label, p); messages.append(article); messages.scrollTop = messages.scrollHeight;
-  };
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const prompt = input.value.trim();
-    if (!prompt || declanBusy) return;
-    if (!currentUser) { appendMessage("assistant", "You'll need to sign in to chat with Declan. Once you're signed in, open me again and we'll work through it together."); return; }
-    appendMessage("user", prompt); declanHistory.push({ role: "user", content: prompt });
-    if (declanHistory.length > 16) declanHistory = declanHistory.slice(-16);
-    input.value = ""; declanBusy = true; send.disabled = true; thinking.hidden = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("declan-tutor", { body: { messages: declanHistory } });
-      if (error) throw error;
-      const answer = data?.reply;
-      if (typeof answer !== "string" || !answer.trim()) throw new Error(data?.error || "Declan couldn't form a response. Try again.");
-      declanHistory.push({ role: "assistant", content: answer }); appendMessage("assistant", answer);
-    } catch (error) {
-      const message = error?.context?.status === 404 ? "Declan's AI service hasn't been configured yet. Add the server-side OPENAI_API_KEY secret to Supabase, then he'll be ready." : (error?.message || "Something went wrong. Please try again in a moment.");
-      appendMessage("assistant", message);
-    } finally { declanBusy = false; send.disabled = false; thinking.hidden = true; input.focus(); }
-  });
-}
-
 async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
