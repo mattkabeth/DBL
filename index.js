@@ -531,7 +531,7 @@ function updateAuthNavigation() {
   if (desktopGetStarted) desktopGetStarted.hidden = signedIn;
   if (desktopAccount) {
     desktopAccount.hidden = !signedIn;
-    desktopAccount.textContent = displayName;
+    desktopAccount.textContent = currentBusiness ? "Business dashboard" : "Talent dashboard";
     desktopAccount.href = accountHref;
   }
   if (desktopSignOut) desktopSignOut.hidden = !signedIn;
@@ -540,7 +540,7 @@ function updateAuthNavigation() {
   if (mobileGetStarted) mobileGetStarted.hidden = signedIn;
   if (mobileAccount) {
     mobileAccount.hidden = !signedIn;
-    mobileAccount.textContent = "My workspace · " + displayName;
+    mobileAccount.textContent = currentBusiness ? "Business dashboard" : "Talent dashboard";
     mobileAccount.href = accountHref;
   }
   if (mobileSignOut) mobileSignOut.hidden = !signedIn;
@@ -2721,9 +2721,7 @@ function initializeTalentRoute() {
   const name = document.querySelector("#talentWorkspaceName");
   const summary = document.querySelector("#talentWorkspaceBio");
   if (name) {
-    name.textContent = currentProfile?.display_name
-      ? `Welcome back, ${currentProfile.display_name}`
-      : "Your talent workspace";
+    name.textContent = "Talent dashboard";
   }
   if (summary) {
     summary.textContent =
@@ -2776,7 +2774,7 @@ function initializeBusinessRoute() {
   const content = document.querySelector("#businessWorkspaceContent");
   const heading = document.querySelector("#businessWorkspaceName");
   const summary = document.querySelector("#businessWorkspaceDescription");
-  if (heading) heading.textContent = currentBusiness?.name || "Your business";
+  if (heading) heading.textContent = "Business dashboard";
   if (summary) {
     summary.textContent =
       "Post projects, review talent applications, and manage active collaborations.";
