@@ -3075,6 +3075,8 @@ textarea.field { min-height: 112px; line-height: 1.6; }
 .profile-select-chevron { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); font-size: 21px; }
 .profile-visibility-row > .prototype-note { display: block; margin-top: 7px; line-height: 1.5; }
 .form-field-label { display: block; margin-bottom: 8px; color: var(--charcoal); font-size: 13px; font-weight: 600; }
+.resume-upload-card > input.visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; opacity: 0 !important; }
+.resume-upload-card > input.visually-hidden:focus-visible + .resume-upload-main { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
 .resume-upload-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card, 16px); background: var(--surface-low); transition: border-color 160ms ease, background 160ms ease; }
 .resume-upload-card:focus-within { border-color: var(--walnut); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .resume-upload-main { display: flex; align-items: center; gap: 16px; min-height: 104px; padding: 20px 22px; cursor: pointer; }
