@@ -1995,23 +1995,41 @@ async function loadCollaborationWorkspaceData(collaborationId) {
   const collaboration = collaborationResult.data;
   const deliverables = deliverablesResult.data ?? [];
   let checklist = checklistResult.data ?? [];
-  if (!checklist.length && deliverables.length && currentUser?.id) {
-    const roots = deliverables.map((item, index) => ({ collaboration_id: collaborationId, deliverable_id: item.id, title: item.title || `Item ${index + 1}`, sort_order: index, created_by: currentUser.id }));
-    const { data: insertedRoots, error: seedError } = await supabase.from("collaboration_checklist_items").insert(roots).select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at");
-    if (seedError) throw seedError;
-    const children = [];
-    (insertedRoots || []).forEach((root) => {
-      const source = deliverables.find((item) => item.id === root.deliverable_id);
-      (Array.isArray(source?.acceptance_criteria) ? source.acceptance_criteria : []).forEach((criterion, index) => {
-        const label = typeof criterion === "string" ? criterion : criterion?.title || criterion?.description || `Subitem ${index + 1}`;
-        children.push({ collaboration_id: collaborationId, deliverable_id: root.deliverable_id, parent_id: root.id, title: label, sort_order: index, created_by: currentUser.id });
-      });
-    });
-    if (children.length) {
-      const { error: childError } = await supabase.from("collaboration_checklist_items").insert(children);
-      if (childError) throw childError;
+  if (deliverables.length && currentUser?.id) {
+    for (const [index, source] of deliverables.entries()) {
+      let { data: root, error: lookupError } = await supabase.from("collaboration_checklist_items")
+        .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at")
+        .eq("deliverable_id", source.id).maybeSingle();
+      if (lookupError) throw lookupError;
+      let createdHere = false;
+      if (!root) {
+        const { data: inserted, error: insertError } = await supabase.from("collaboration_checklist_items")
+          .insert({ collaboration_id: collaborationId, deliverable_id: source.id, title: source.title || `Item ${index + 1}`, sort_order: index, created_by: currentUser.id })
+          .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at").maybeSingle();
+        if (insertError && insertError.code !== "23505") throw insertError;
+        if (inserted) { root = inserted; createdHere = true; }
+        else {
+          const { data: racedRoot, error: racedLookupError } = await supabase.from("collaboration_checklist_items")
+            .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at")
+            .eq("deliverable_id", source.id).maybeSingle();
+          if (racedLookupError) throw racedLookupError;
+          root = racedRoot;
+        }
+      }
+      if (!root) throw new Error(`Couldn't initialize checklist item: ${source.title || `Item ${index + 1}`}`);
+      if (createdHere && Array.isArray(source.acceptance_criteria) && source.acceptance_criteria.length) {
+        const children = source.acceptance_criteria.map((criterion, childIndex) => ({
+          collaboration_id: collaborationId, deliverable_id: source.id, parent_id: root.id,
+          title: typeof criterion === "string" ? criterion : criterion?.title || criterion?.description || `Subitem ${childIndex + 1}`,
+          sort_order: childIndex, created_by: currentUser.id,
+        }));
+        const { error: childError } = await supabase.from("collaboration_checklist_items").insert(children);
+        if (childError) throw childError;
+      }
     }
-    const { data: refreshedChecklist, error: refreshError } = await supabase.from("collaboration_checklist_items").select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at").eq("collaboration_id", collaborationId).order("sort_order", { ascending: true });
+    const { data: refreshedChecklist, error: refreshError } = await supabase.from("collaboration_checklist_items")
+      .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at")
+      .eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
     if (refreshError) throw refreshError;
     checklist = refreshedChecklist ?? [];
   }
