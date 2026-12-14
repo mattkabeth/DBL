@@ -1983,7 +1983,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
     supabase.from("deliverables").select(
       "id, collaboration_id, title, description, acceptance_criteria, due_date, status, created_at"
     ).eq("collaboration_id", collaborationId).order("created_at", { ascending: true }),
-    supabase.from("collaboration_checklist_items").select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at").eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
+    supabase.from("collaboration_checklist_items").select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at, category").eq("collaboration_id", collaborationId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
   ]);
   if (collaborationResult.error) throw collaborationResult.error;
   if (membersResult.error) throw membersResult.error;
@@ -2005,7 +2005,7 @@ async function loadCollaborationWorkspaceData(collaborationId) {
       if (!root) {
         const { data: inserted, error: insertError } = await supabase.from("collaboration_checklist_items")
           .insert({ collaboration_id: collaborationId, deliverable_id: source.id, title: source.title || `Item ${index + 1}`, sort_order: index, created_by: currentUser.id })
-          .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at").maybeSingle();
+          .select("id, collaboration_id, deliverable_id, parent_id, title, sort_order, is_complete, completed_by, completed_at, claimed_by, claimed_at, claim_expires_at, category").maybeSingle();
         if (insertError && insertError.code !== "23505") throw insertError;
         if (inserted) { root = inserted; createdHere = true; }
         else {
@@ -2160,6 +2160,39 @@ async function addSharedChecklistSubitem(parent, collaborationId, button) {
   await refreshCollaborationWorkspace(collaborationId);
 }
 
+async function addSharedChecklistRoot(collaborationId, button) {
+  const title = window.prompt("Name this work-plan step:");
+  if (!title?.trim()) return;
+  const category = window.prompt("Category for this step (e.g. Research, Design, Build):", "General");
+  if (category === null) return;
+  button.disabled = true;
+  const roots = (window.__dbbleChecklist || []).filter((item) => !item.parent_id);
+  const { error } = await supabase.from("collaboration_checklist_items").insert({ collaboration_id: collaborationId, title: title.trim(), category: category.trim() || "General", sort_order: roots.length, created_by: currentUser.id });
+  button.disabled = false;
+  if (error) { showToast(error.message || "Couldn't add work-plan step.", "error"); return; }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
+async function moveSharedChecklistItem(item, direction, collaborationId) {
+  const rows = window.__dbbleChecklist || [];
+  const siblings = rows.filter((row) => (row.parent_id || null) === (item.parent_id || null)).sort((a,b) => a.sort_order - b.sort_order);
+  const index = siblings.findIndex((row) => row.id === item.id);
+  const neighbor = siblings[index + direction];
+  if (!neighbor) return;
+  const { error } = await supabase.from("collaboration_checklist_items").update({ sort_order: neighbor.sort_order, updated_at: new Date().toISOString() }).eq("id", item.id);
+  if (error) { showToast(error.message || "Couldn't reorder step.", "error"); return; }
+  const { error: neighborError } = await supabase.from("collaboration_checklist_items").update({ sort_order: item.sort_order, updated_at: new Date().toISOString() }).eq("id", neighbor.id);
+  if (neighborError) { showToast(neighborError.message || "Couldn't finish reordering.", "error"); }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
+async function categorizeSharedChecklistItem(item, category, collaborationId) {
+  const nextCategory = category.trim().slice(0, 60) || "General";
+  const { error } = await supabase.from("collaboration_checklist_items").update({ category: nextCategory, updated_at: new Date().toISOString() }).eq("id", item.id);
+  if (error) { showToast(error.message || "Couldn't update category.", "error"); return; }
+  await refreshCollaborationWorkspace(collaborationId);
+}
+
 async function claimSharedChecklistItem(item, collaborationId) {
   const { error } = await supabase.rpc("claim_collaboration_checklist_item", { p_item_id: item.id });
   if (error) { showToast(error.message || "This item is already claimed.", "error"); await refreshCollaborationWorkspace(collaborationId); return; }
@@ -2182,76 +2215,81 @@ function renderSharedChecklist(data, container) {
     const profile = relatedRecord(member?.profile);
     return profile?.display_name || (profile?.username ? "@" + profile.username : "Teammate");
   };
-  const childrenOf = (id) => rows.filter((row) => row.parent_id === id);
-  const roots = rows.filter((row) => !row.parent_id);
+  const childrenOf = (id) => rows.filter((row) => row.parent_id === id).sort((a,b) => a.sort_order - b.sort_order);
+  const roots = rows.filter((row) => !row.parent_id).sort((a,b) => a.sort_order - b.sort_order);
   const completed = rows.filter((row) => row.is_complete).length;
-  const summary = document.createElement("div");
-  summary.className = "checklist-summary";
-  const summaryLabel = document.createElement("strong");
-  summaryLabel.textContent = "Shared work plan";
-  const summaryCount = document.createElement("span");
-  summaryCount.textContent = `${completed} of ${rows.length} steps complete`;
+  const summary = document.createElement("div"); summary.className = "checklist-summary";
+  const summaryLabel = document.createElement("strong"); summaryLabel.textContent = "Shared work plan";
+  const summaryCount = document.createElement("span"); summaryCount.textContent = `${completed} of ${rows.length} steps complete`;
   summary.append(summaryLabel, summaryCount);
-  const progressTrack = document.createElement("span");
-  progressTrack.className = "checklist-progress-track";
-  progressTrack.setAttribute("role", "progressbar");
-  progressTrack.setAttribute("aria-label", "Shared checklist completion");
-  progressTrack.setAttribute("aria-valuemin", "0");
-  progressTrack.setAttribute("aria-valuemax", String(rows.length));
-  progressTrack.setAttribute("aria-valuenow", String(completed));
-  const progressFill = document.createElement("span");
-  progressFill.className = "checklist-progress-fill";
-  progressFill.style.width = `${rows.length ? (completed / rows.length) * 100 : 0}%`;
-  progressTrack.append(progressFill);
+  const progressTrack = document.createElement("span"); progressTrack.className = "checklist-progress-track";
+  progressTrack.setAttribute("role", "progressbar"); progressTrack.setAttribute("aria-label", "Shared checklist completion");
+  progressTrack.setAttribute("aria-valuemin", "0"); progressTrack.setAttribute("aria-valuemax", String(rows.length)); progressTrack.setAttribute("aria-valuenow", String(completed));
+  const progressFill = document.createElement("span"); progressFill.className = "checklist-progress-fill";
+  progressFill.style.width = `${rows.length ? (completed / rows.length) * 100 : 0}%`; progressTrack.append(progressFill);
   container.append(summary, progressTrack);
-  const tree = document.createElement("div");
-  tree.className = "checklist-tree";
+  if (data.canManage) {
+    const tools = document.createElement("div"); tools.className = "checklist-plan-tools";
+    const addRoot = document.createElement("button"); addRoot.type = "button"; addRoot.className = "checklist-add-step"; addRoot.textContent = "+ Add step";
+    addRoot.addEventListener("click", () => void addSharedChecklistRoot(data.collaboration.id, addRoot));
+    tools.append(addRoot); container.append(tools);
+  }
+  const tree = document.createElement("ul"); tree.className = "checklist-tree checklist-root-list";
   const renderItem = (item, depth = 0) => {
-    const node = document.createElement("div");
-    node.className = "checklist-node";
-    node.dataset.depth = String(depth);
-    const row = document.createElement("div");
-    row.className = "checklist-row";
-    const check = document.createElement("input");
-    check.type = "checkbox"; check.checked = item.is_complete; check.setAttribute("aria-label", `Mark ${item.title} ${item.is_complete ? "incomplete" : "complete"}`);
+    const node = document.createElement("li"); node.className = "checklist-node"; node.dataset.depth = String(depth);
+    const row = document.createElement("div"); row.className = "checklist-row";
+    const check = document.createElement("input"); check.type = "checkbox"; check.checked = item.is_complete;
+    check.setAttribute("aria-label", `Mark ${item.title} ${item.is_complete ? "incomplete" : "complete"}`);
     check.addEventListener("change", () => void updateSharedChecklistItem(item, check.checked, data.collaboration.id));
-    const toggle = document.createElement("button");
-    toggle.type = "button"; toggle.className = "checklist-expand"; toggle.textContent = childrenOf(item.id).length ? "▾" : "·";
-    toggle.setAttribute("aria-label", "Expand subitems");
+    const childRows = childrenOf(item.id);
+    const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "checklist-expand";
+    toggle.textContent = childRows.length ? "▾" : "·"; toggle.setAttribute("aria-label", `Toggle subitems for ${item.title}`);
     const title = document.createElement("span"); title.className = "checklist-item-title"; title.textContent = item.title;
     if (item.is_complete) title.classList.add("is-complete");
-    row.append(check, toggle, title);
+    const category = document.createElement("span"); category.className = "checklist-category"; category.textContent = item.category || "General";
+    row.append(check, toggle, title, category);
     const activeClaim = item.claimed_by && item.claim_expires_at && new Date(item.claim_expires_at).getTime() > Date.now();
     const claim = document.createElement("button"); claim.type = "button"; claim.className = "checklist-claim";
     if (activeClaim) {
       claim.textContent = item.claimed_by === currentUser?.id ? "Release" : `Working · ${memberName(item.claimed_by)}`;
       claim.disabled = item.claimed_by !== currentUser?.id;
       if (!claim.disabled) claim.addEventListener("click", () => void releaseSharedChecklistItem(item, data.collaboration.id));
-    } else {
-      claim.textContent = "Claim";
-      claim.addEventListener("click", () => void claimSharedChecklistItem(item, data.collaboration.id));
-    }
+    } else { claim.textContent = "Claim"; claim.addEventListener("click", () => void claimSharedChecklistItem(item, data.collaboration.id)); }
     row.append(claim);
-    const childRows = childrenOf(item.id);
-    const add = document.createElement("button"); add.type = "button"; add.className = "checklist-add-subitem"; add.textContent = "+ Subitem";
-    add.addEventListener("click", () => void addSharedChecklistSubitem(item, data.collaboration.id, add));
-    row.append(add);
+    if (data.canManage) {
+      const siblings = item.parent_id ? childrenOf(item.parent_id) : roots;
+      const position = siblings.findIndex((entry) => entry.id === item.id);
+      const moveUp = document.createElement("button"); moveUp.type = "button"; moveUp.className = "checklist-order"; moveUp.textContent = "↑"; moveUp.title = "Move up"; moveUp.disabled = position === 0;
+      moveUp.addEventListener("click", () => void moveSharedChecklistItem(item, -1, data.collaboration.id));
+      const moveDown = document.createElement("button"); moveDown.type = "button"; moveDown.className = "checklist-order"; moveDown.textContent = "↓"; moveDown.title = "Move down"; moveDown.disabled = position === siblings.length - 1;
+      moveDown.addEventListener("click", () => void moveSharedChecklistItem(item, 1, data.collaboration.id));
+      const categorySelect = document.createElement("select"); categorySelect.className = "checklist-category-select"; categorySelect.setAttribute("aria-label", `Categorize ${item.title}`);
+      const categories = [...new Set(rows.map((entry) => entry.category || "General").concat(["General"]))].sort();
+      categories.forEach((value) => { const option = document.createElement("option"); option.value = value; option.textContent = value; categorySelect.append(option); });
+      const customOption = document.createElement("option"); customOption.value = "__new_category__"; customOption.textContent = "+ New category…"; categorySelect.append(customOption);
+      categorySelect.value = categories.includes(item.category || "General") ? (item.category || "General") : "General";
+      categorySelect.addEventListener("change", () => {
+        if (categorySelect.value === "__new_category__") { const value = window.prompt("Name this category:"); categorySelect.value = item.category || "General"; if (value?.trim()) void categorizeSharedChecklistItem(item, value, data.collaboration.id); }
+        else void categorizeSharedChecklistItem(item, categorySelect.value, data.collaboration.id);
+      });
+      row.append(moveUp, moveDown, categorySelect);
+    }
+    const add = document.createElement("button"); add.type = "button"; add.className = "checklist-add-subitem"; add.textContent = "+ Item";
+    add.addEventListener("click", () => void addSharedChecklistSubitem(item, data.collaboration.id, add)); row.append(add);
     node.append(row);
-    const nested = document.createElement("div"); nested.className = "checklist-children";
-    childRows.forEach((child) => nested.append(renderItem(child, depth + 1)));
     if (childRows.length) {
-      toggle.addEventListener("click", () => { nested.hidden = !nested.hidden; toggle.textContent = nested.hidden ? "▸" : "▾"; });
-      node.append(nested);
-    } else toggle.disabled = true;
+      const nested = document.createElement("ol"); nested.className = "checklist-children";
+      childRows.forEach((child) => nested.append(renderItem(child, depth + 1)));
+      toggle.addEventListener("click", () => { nested.hidden = !nested.hidden; toggle.textContent = nested.hidden ? "▸" : "▾"; toggle.setAttribute("aria-expanded", String(!nested.hidden)); });
+      toggle.setAttribute("aria-expanded", "true"); node.append(nested);
+    } else { toggle.disabled = true; toggle.setAttribute("aria-expanded", "false"); }
     if (depth === 0) {
       const deliverable = data.deliverables.find((entry) => entry.id === item.deliverable_id);
       if (deliverable) {
-        const detail = makeCollaborationDeliverableCard(deliverable, data);
-        detail.classList.add("checklist-submission-detail");
+        const detail = makeCollaborationDeliverableCard(deliverable, data); detail.classList.add("checklist-submission-detail");
         const detailsToggle = document.createElement("button"); detailsToggle.type = "button"; detailsToggle.className = "checklist-detail-link"; detailsToggle.textContent = "Submission & review details";
         detailsToggle.addEventListener("click", () => { detail.hidden = !detail.hidden; detailsToggle.textContent = detail.hidden ? "Submission & review details" : "Hide submission details"; });
-        detail.hidden = true;
-        node.append(detailsToggle, detail);
+        detail.hidden = true; node.append(detailsToggle, detail);
       }
     }
     return node;
