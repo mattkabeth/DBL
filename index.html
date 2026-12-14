@@ -1115,13 +1115,14 @@
             </button>
           </div>
           <form id="projectForm">
+            <p class="project-form-intro">Write a brief someone can confidently say yes to. Explain the need, define the output, and make the expected effort clear before publishing.</p>
             <div class="form-group">
               <label for="newProjectTitle">Project title</label>
-              <input class="field" id="newProjectTitle" required maxlength="120" placeholder="Describe the work clearly" />
+              <input class="field" id="newProjectTitle" required maxlength="120" placeholder="e.g. Improve the mobile booking experience" />
             </div>
             <div class="form-group">
               <label for="newProjectDescription">Project overview</label>
-              <textarea class="field textarea" id="newProjectDescription" required maxlength="3000" placeholder="Explain the business need, context, and intended outcome."></textarea>
+              <textarea class="field textarea" id="newProjectDescription" required maxlength="3000" placeholder="What needs to improve? Who is it for? What should be different when the work is complete?"></textarea>
             </div>
             <div class="form-group">
               <label for="newProjectCategory">Category</label>
@@ -1161,7 +1162,7 @@
             </div>
             <div class="form-group">
               <label for="newProjectSkills">Relevant skills</label>
-              <textarea class="field textarea" id="newProjectSkills" placeholder="One skill per line, or separate skills with commas."></textarea>
+              <textarea class="field textarea" id="newProjectSkills" placeholder="e.g. Figma, responsive design, user research"></textarea>
             </div>
             <div class="form-group">
               <label for="newProjectDifficulty">Difficulty</label>
@@ -1181,15 +1182,21 @@
             </div>
             <div class="form-group">
               <label for="newProjectDeliverables">Deliverables</label>
-              <textarea class="field textarea" id="newProjectDeliverables" placeholder="Add one deliverable per line."></textarea>
+              <textarea class="field textarea" id="newProjectDeliverables" placeholder="One item per line. Example:
+3 responsive page designs
+Clickable prototype
+Developer handoff notes"></textarea>
             </div>
             <div class="form-group">
               <label for="newProjectAcceptanceCriteria">Acceptance criteria</label>
-              <textarea class="field textarea" id="newProjectAcceptanceCriteria" placeholder="Add one objective acceptance criterion per line."></textarea>
+              <textarea class="field textarea" id="newProjectAcceptanceCriteria" placeholder="One measurable check per line. Example:
+All key screens work at 375px and wider
+Prototype links are functional
+Final files are organized for handoff"></textarea>
             </div>
             <p id="projectFormNotice" class="form-notice" role="status" hidden></p>
             <div class="card-top">
-              <button class="btn btn-secondary" type="submit">Preview details</button>
+              <button class="btn btn-secondary" type="submit">Review listing</button>
               <button class="btn btn-secondary" id="saveProjectDraft" type="button">Save draft</button>
               <button class="btn btn-primary" id="publishProject" type="button">Publish project</button>
             </div>
