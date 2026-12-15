@@ -3814,3 +3814,50 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
   width: 100%;
   text-align: center;
 }
+
+/* Quiet botanical framing for the public auth screen only. */
+main.auth-layout:not(.onboarding-layout) {
+  position: relative;
+  isolation: isolate;
+}
+main.auth-layout:not(.onboarding-layout)::before,
+main.auth-layout:not(.onboarding-layout)::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  width: clamp(150px, 22vw, 310px);
+  height: min(76vh, 620px);
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: .23;
+}
+main.auth-layout:not(.onboarding-layout)::before {
+  left: 0;
+  bottom: -3vh;
+  background-position: left bottom;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 620' fill='none'%3E%3Cg stroke='%238da18a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M28 620 C48 470 62 300 92 86 M68 620 C80 450 116 290 154 158 M8 620 C28 520 22 410 38 298'/%3E%3Cpath d='M91 86 C54 144 36 225 43 322 C76 268 98 178 91 86Z' fill='%238da18a' fill-opacity='.18'/%3E%3Cpath d='M91 86 C86 174 63 254 43 322 M154 158 C118 210 100 294 108 385 C146 326 164 231 154 158Z' fill='%238da18a' fill-opacity='.16'/%3E%3Cpath d='M154 158 C140 240 120 318 108 385 M38 298 C8 354 3 422 18 493 C48 442 57 362 38 298Z' fill='%238da18a' fill-opacity='.16'/%3E%3Cpath d='M38 298 C34 370 26 432 18 493'/%3E%3Cpath d='M70 620 C112 534 160 478 220 432 M128 620 C160 548 208 506 268 478'/%3E%3Cpath d='M220 432 C184 425 155 441 136 473 C175 480 204 464 220 432Z' fill='%238da18a' fill-opacity='.16'/%3E%3Cpath d='M268 478 C232 466 204 481 184 513 C224 522 253 505 268 478Z' fill='%238da18a' fill-opacity='.16'/%3E%3C/g%3E%3C/svg%3E");
+}
+main.auth-layout:not(.onboarding-layout)::after {
+  right: 0;
+  top: -2vh;
+  transform: scaleX(-1);
+  background-position: right top;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 620' fill='none'%3E%3Cg stroke='%238da18a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M36 12 C62 150 92 275 116 410 M116 410 C143 470 178 520 226 574'/%3E%3Cpath d='M58 118 C14 126 -2 158 4 204 C43 190 62 160 58 118Z' fill='%238da18a' fill-opacity='.14'/%3E%3Cpath d='M58 118 C56 150 32 179 4 204 M83 235 C126 218 159 238 177 280 C134 288 101 270 83 235Z' fill='%238da18a' fill-opacity='.14'/%3E%3Cpath d='M83 235 C112 250 146 260 177 280 M105 352 C62 346 34 372 24 416 C67 413 95 389 105 352Z' fill='%238da18a' fill-opacity='.14'/%3E%3Cpath d='M105 352 C78 373 49 395 24 416 M158 486 C201 462 237 476 258 514 C217 532 182 520 158 486Z' fill='%238da18a' fill-opacity='.14'/%3E%3Cpath d='M158 486 C192 497 226 505 258 514'/%3E%3Cpath d='M204 548 C180 562 171 588 181 616 C207 598 217 573 204 548Z' fill='%238da18a' fill-opacity='.14'/%3E%3C/g%3E%3C/svg%3E");
+}
+main.auth-layout:not(.onboarding-layout) > .auth-card {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  main.auth-layout:not(.onboarding-layout)::before,
+  main.auth-layout:not(.onboarding-layout)::after {
+    width: 132px;
+    height: 42vh;
+    opacity: .14;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  main.auth-layout:not(.onboarding-layout)::before,
+  main.auth-layout:not(.onboarding-layout)::after { opacity: .08; }
+}
