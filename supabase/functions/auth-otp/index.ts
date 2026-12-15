@@ -69,6 +69,25 @@ Deno.serve(async (request: Request) => {
     }
   }
 
+  let reauthHeader = "";
+  if (action === "reauth") {
+    reauthHeader = request.headers.get("Authorization") || "";
+    if (!reauthHeader.startsWith("Bearer ")) {
+      return json({ message: "Sign in again before requesting an account-security code." }, 401);
+    }
+    try {
+      const identityResponse = await fetch(supabaseUrl + "/auth/v1/user", {
+        headers: { "apikey": anonKey, "Authorization": reauthHeader },
+      });
+      const identity = await identityResponse.json().catch(() => ({}));
+      if (!identityResponse.ok || String(identity.email || "").toLowerCase() !== email) {
+        return json({ message: "Your active account could not be verified. Sign in again." }, 401);
+      }
+    } catch {
+      return json({ message: "We couldn't verify your active session. Please try again." }, 503);
+    }
+  }
+
   const emailHash = await sha256(email);
   let reservationResponse: Response;
   try {
@@ -129,6 +148,10 @@ Deno.serve(async (request: Request) => {
       endpoint = "/auth/v1/recover";
       authPayload = { email };
       break;
+    case "reauth":
+      endpoint = "/auth/v1/reauthenticate";
+      authPayload = {};
+      break;
     default:
       return json({ message: "Unsupported verification action." }, 400);
   }
@@ -138,7 +161,7 @@ Deno.serve(async (request: Request) => {
       method: "POST",
       headers: {
         "apikey": anonKey,
-        "Authorization": `Bearer ${anonKey}`,
+        "Authorization": action === "reauth" ? reauthHeader : "Bearer " + anonKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(authPayload),
