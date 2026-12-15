@@ -39,6 +39,7 @@ let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") 
 let authStateReady = false;
 let pendingAuthVerification = null;
 let authRequestInFlight = false;
+let otpResendInterval = null;
 
 
 let app;
@@ -3943,6 +3944,74 @@ async function startSocialSignIn(provider, button) {
   }
 }
 
+function otpCooldownStorageKey(email) {
+  return "dbble-otp-cooldown:" + String(email || "").trim().toLowerCase();
+}
+
+function getOtpCooldownRemaining(email) {
+  const expiresAt = Number(localStorage.getItem(otpCooldownStorageKey(email)) || 0);
+  return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+}
+
+function setOtpResendCooldown(email, seconds = 120) {
+  const duration = Math.max(1, Math.min(120, Number(seconds) || 120));
+  localStorage.setItem(otpCooldownStorageKey(email), String(Date.now() + duration * 1000));
+}
+
+function updateOtpResendButton(email) {
+  const button = document.querySelector("#authResendOtp");
+  if (!button) return;
+  const remaining = getOtpCooldownRemaining(email);
+  const minutes = Math.floor(remaining / 60);
+  const seconds = remaining % 60;
+  button.disabled = remaining > 0 || authRequestInFlight;
+  button.textContent = remaining > 0
+    ? `Resend code in ${minutes}:${String(seconds).padStart(2, "0")}`
+    : "Resend code";
+}
+
+function startOtpResendCountdown(email) {
+  if (otpResendInterval) {
+    clearInterval(otpResendInterval);
+    otpResendInterval = null;
+  }
+  updateOtpResendButton(email);
+  if (getOtpCooldownRemaining(email) <= 0) return;
+  otpResendInterval = window.setInterval(() => {
+    updateOtpResendButton(email);
+    if (getOtpCooldownRemaining(email) <= 0) {
+      clearInterval(otpResendInterval);
+      otpResendInterval = null;
+    }
+  }, 250);
+}
+
+async function requestAuthOtp(action, payload) {
+  const email = String(payload.email || "").trim().toLowerCase();
+  const { data, error } = await supabase.functions.invoke("auth-otp", {
+    body: { action, ...payload, email },
+  });
+  if (error) throw error;
+
+  if (data?.retryAfterSeconds) {
+    setOtpResendCooldown(email, data.retryAfterSeconds);
+    const limitedError = new Error(data.message || "Please wait before requesting another code.");
+    limitedError.retryAfterSeconds = data.retryAfterSeconds;
+    throw limitedError;
+  }
+  if (data?.cooldownSeconds) setOtpResendCooldown(email, data.cooldownSeconds);
+  if (data?.authError) {
+    const authError = new Error(data.authError.message || "We couldn't send your verification code.");
+    authError.code = data.authError.code || "";
+    authError.cooldownSeconds = data.cooldownSeconds || 120;
+    throw authError;
+  }
+  if (!data || !data.authData) {
+    throw new Error(data?.message || "The verification service returned an unexpected response.");
+  }
+  return data.authData;
+}
+
 function initializeAuthRoute() {
   const authForm = document.querySelector("#authForm");
   const signedInPanel = document.querySelector("#authSignedIn");
@@ -3973,6 +4042,7 @@ function initializeAuthRoute() {
     submit.hidden = true;
     if (toggle) toggle.disabled = true;
     otpInput.required = true;
+    startOtpResendCountdown(pendingAuthVerification.email);
   } else {
     emailInput.readOnly = false;
     otpArea.hidden = true;
@@ -4004,18 +4074,22 @@ function initializeAuthRoute() {
     authRequestInFlight = true;
     resendOtpButton.disabled = true;
     try {
-      const result = pendingAuthVerification.type === "signup"
-        ? await supabase.auth.resend({ type: "signup", email: pendingAuthVerification.email })
-        : await supabase.auth.signInWithOtp({ email: pendingAuthVerification.email, options: { shouldCreateUser: false } });
-      if (result.error) throw result.error;
+      await requestAuthOtp(
+        pendingAuthVerification.type === "signup" ? "resend-signup" : "resend-signin",
+        { email: pendingAuthVerification.email },
+      );
       otpInput.value = "";
+      startOtpResendCountdown(pendingAuthVerification.email);
       setAuthNotice("A new verification code has been requested. Use the newest code in your inbox.", "success");
     } catch (error) {
       console.error("DBBLE verification code resend failed:", error);
+      if (error?.retryAfterSeconds || error?.cooldownSeconds) {
+        setOtpResendCooldown(pendingAuthVerification.email, error.retryAfterSeconds || error.cooldownSeconds);
+      }
       setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't resend the code. Please wait before trying again."), "error");
     } finally {
       authRequestInFlight = false;
-      if (resendOtpButton.isConnected) resendOtpButton.disabled = false;
+      if (resendOtpButton.isConnected) updateOtpResendButton(pendingAuthVerification?.email || "");
     }
   };
   if (verifyOtpButton) verifyOtpButton.onclick = async () => {
@@ -4071,9 +4145,9 @@ function initializeAuthRoute() {
       }
       if (authMode === "signin") {
         sessionStorage.removeItem("dbble-oauth-context");
-        const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-        if (error) throw error;
+        await requestAuthOtp("signin", { email });
         pendingAuthVerification = { email, type: "email", mode: "signin" };
+        startOtpResendCountdown(email);
         emailInput.value = email;
         emailInput.readOnly = true;
         otpArea.hidden = false;
@@ -4090,37 +4164,25 @@ function initializeAuthRoute() {
         sessionStorage.removeItem("dbble-oauth-context");
         const displayName = String(values.get("name") || "").trim();
         const preferredAccountType = String(values.get("role") || "Talent");
-        const { data, error } = await supabase.auth.signUp({
-          email, password,
-          options: { data: { display_name: displayName, preferred_account_type: preferredAccountType } },
+        const data = await requestAuthOtp("signup", {
+          email,
+          password,
+          data: { display_name: displayName, preferred_account_type: preferredAccountType },
         });
-        if (error) {
-          const authCode = String(error.code || error.error_code || "").toLowerCase();
-          const authMessage = String(error.message || "").toLowerCase();
-          if (authCode === "user_already_exists" || authMessage.includes("already registered")) {
-            setAuthMode("signin");
-            setAuthNotice("An account may already be associated with this email. Sign in to request a verification code.", "info");
-            return;
-          }
-          throw error;
-        }
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           setAuthMode("signin");
           setAuthNotice("An account may already be associated with this email. Sign in to request a verification code.", "info");
           return;
         }
-        let verificationType = "signup";
         if (data.session) {
-          const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+          await supabase.auth.signOut({ scope: "local" });
           currentUser = null;
           currentProfile = null;
           currentBusiness = null;
-          if (signOutError) throw signOutError;
-          const { error: otpError } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-          if (otpError) throw otpError;
-          verificationType = "email";
+          throw new Error("Email confirmation must be enabled in Supabase before DBBLE can activate a new account.");
         }
-        pendingAuthVerification = { email, type: verificationType, mode: "signup" };
+        pendingAuthVerification = { email, type: "signup", mode: "signup" };
+        startOtpResendCountdown(email);
         emailInput.value = email;
         emailInput.readOnly = true;
         otpArea.hidden = false;
