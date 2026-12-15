@@ -3723,7 +3723,8 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
 .cookie-notice {
   position: fixed;
   z-index: 1000;
-  inset: auto 22px 22px 22px;
+  inset: auto 22px 22px auto;
+  width: min(760px, calc(100vw - 44px));
   display: flex;
   align-items: center;
   justify-content: space-between;
