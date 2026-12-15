@@ -3861,3 +3861,37 @@ main.auth-layout:not(.onboarding-layout) > .auth-card {
   main.auth-layout:not(.onboarding-layout)::before,
   main.auth-layout:not(.onboarding-layout)::after { opacity: .08; }
 }
+
+/* Replace the separate corner ornaments with one cohesive botanical frame illustration. */
+main.auth-layout:not(.onboarding-layout)::before,
+main.auth-layout:not(.onboarding-layout)::after {
+  content: none !important;
+  display: none !important;
+}
+body:has(main.auth-layout:not(.onboarding-layout))::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 58px 0 0;
+  pointer-events: none;
+  background-image: url("./assets/auth-botanical-frame.svg");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: 100% 100%;
+  opacity: .42;
+}
+body:has(main.auth-layout:not(.onboarding-layout)) > #app {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  body:has(main.auth-layout:not(.onboarding-layout))::before {
+    inset: 64px 0 0;
+    background-size: auto 100%;
+    background-position: center;
+    opacity: .3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(main.auth-layout:not(.onboarding-layout))::before { opacity: .22; }
+}
