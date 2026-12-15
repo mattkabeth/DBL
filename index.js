@@ -4113,7 +4113,11 @@ function initializeAuthRoute() {
     resendOtpButton.disabled = true;
     try {
       await requestAuthOtp(
-        pendingAuthVerification.type === "signup" ? "resend-signup" : "resend-signin",
+        pendingAuthVerification.type === "signup"
+          ? "resend-signup"
+          : pendingAuthVerification.type === "recovery"
+            ? "resend-recovery"
+            : "resend-signin",
         { email: pendingAuthVerification.email },
       );
       otpInput.value = "";
