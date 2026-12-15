@@ -3669,3 +3669,51 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   .workspace-head-dashboard .workspace-heading-row { flex-direction: column; align-items: flex-start; }
   .workspace-role-chip { margin: 2px 0 0; }
 }
+
+
+/* Keep workspace content lists and review cards aligned and easy to scan. */
+.workspace-layout [data-workspace-list] {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.workspace-layout [data-workspace-list] > .prototype-note {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-low);
+  line-height: 1.65;
+}
+.workspace-layout .application-card {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-low);
+  box-shadow: none;
+}
+.workspace-layout .application-card h3 { font-size: 17px; }
+.workspace-layout .application-actions { margin-top: 4px; }
+.workspace-layout .application-actions .btn { min-height: 40px; }
+.workspace-layout .milestone {
+  margin: 0;
+  padding: 16px 18px;
+}
+.workspace-layout > aside.panel {
+  align-self: stretch;
+}
+.workspace-layout > aside.panel .eyebrow { display: inline-block; }
+.workspace-layout > aside.panel [data-workspace-summary] {
+  margin-top: 12px;
+  line-height: 1.7;
+}
+.auth-layout > div:first-child { max-width: 560px; }
+.auth-pitch { text-wrap: balance; }
+.auth-signin { margin-top: 22px; text-align: center; }
+.auth-signin .text-link { margin-left: 5px; }
+@media (max-width: 760px) {
+  .workspace-layout [data-workspace-list] { gap: 9px; }
+  .workspace-layout .application-card { padding: 15px; }
+  .workspace-layout .application-actions .btn { flex: 1 1 100%; }
+}
