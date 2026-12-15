@@ -4374,8 +4374,7 @@ function initializePointerFluid() {
     ".filter-group",
     ".account-choice label",
   ].join(",");
-  const particles = [];
-  let lastPoint = null;
+  const trail = [];
   let pixelRatio = 1;
   let frameId = 0;
   let lastFrameTime = 0;
@@ -4389,123 +4388,81 @@ function initializePointerFluid() {
       canvas.width === width &&
       canvas.height === height &&
       pixelRatio === nextPixelRatio
-    ) {
-      return;
-    }
+    ) return;
 
     canvas.width = width;
     canvas.height = height;
     pixelRatio = nextPixelRatio;
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    particles.length = 0;
-    lastPoint = null;
+    trail.length = 0;
   };
-  const drawParticles = (time) => {
+
+  const drawFluidTrail = (time) => {
     frameId = 0;
-    const delta = lastFrameTime
-      ? Math.min(time - lastFrameTime, 32)
-      : 16;
+    const delta = lastFrameTime ? Math.min(time - lastFrameTime, 32) : 16;
     lastFrameTime = time;
-    context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
+    const now = time;
+    const width = canvas.width / pixelRatio;
+    const height = canvas.height / pixelRatio;
+    context.clearRect(0, 0, width, height);
 
-    for (let index = particles.length - 1; index >= 0; index -= 1) {
-      const particle = particles[index];
-      particle.age += delta;
-      if (particle.age >= particle.life) {
-        particles.splice(index, 1);
-        continue;
+    while (trail.length && now - trail[0].time > 560) trail.shift();
+
+    if (trail.length > 1) {
+      const points = trail.map((point) => ({
+        x: point.x,
+        y: point.y,
+        age: Math.max(0, now - point.time),
+      }));
+      const first = points[0];
+      const last = points[points.length - 1];
+      const path = new Path2D();
+      path.moveTo(first.x, first.y);
+      for (let index = 1; index < points.length - 1; index += 1) {
+        const current = points[index];
+        const next = points[index + 1];
+        path.quadraticCurveTo(
+          current.x,
+          current.y,
+          (current.x + next.x) / 2,
+          (current.y + next.y) / 2,
+        );
       }
+      path.lineTo(last.x, last.y);
 
-      const progress = particle.age / particle.life;
-      const seconds = delta / 1000;
-      particle.phase += particle.spin * seconds;
-      particle.x +=
-        (particle.velocityX + Math.sin(particle.phase) * 18) * seconds;
-      particle.y +=
-        (particle.velocityY + Math.cos(particle.phase) * 18) * seconds;
-      const radius = particle.radius * (0.9 + Math.sin(particle.phase) * 0.1);
-      const gradient = context.createRadialGradient(
-        particle.x,
-        particle.y,
-        0,
-        particle.x,
-        particle.y,
-        radius,
-      );
-      gradient.addColorStop(0, particle.color);
-      gradient.addColorStop(0.62, particle.color);
-      gradient.addColorStop(0.84, particle.color);
-      gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
-      context.globalAlpha = particle.opacity * (1 - progress) ** 1.2;
-      context.fillStyle = gradient;
-      context.beginPath();
-      context.ellipse(
-        particle.x,
-        particle.y,
-        radius * 1.55,
-        radius * (0.42 + Math.sin(particle.phase) * 0.05),
-        particle.phase,
-        0,
-        Math.PI * 2,
-      );
-      context.fill();
+      const fade = Math.max(0, 1 - last.age / 560);
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.globalCompositeOperation = "source-over";
+      context.strokeStyle = "#a4afa5";
+      context.globalAlpha = 0.018 * fade;
+      context.lineWidth = 13;
+      context.stroke(path);
+      context.globalAlpha = 0.026 * fade;
+      context.lineWidth = 4;
+      context.stroke(path);
+      context.globalAlpha = 0.018 * fade;
+      context.lineWidth = 1;
+      context.stroke(path);
+      context.globalAlpha = 1;
     }
 
-    context.globalAlpha = 1;
-    if (particles.length) {
-      frameId = window.requestAnimationFrame(drawParticles);
+    if (trail.length > 1) {
+      frameId = window.requestAnimationFrame(drawFluidTrail);
     } else {
       lastFrameTime = 0;
     }
   };
-  const startDrawing = () => {
-    if (!frameId) frameId = window.requestAnimationFrame(drawParticles);
-  };
-  const addTrail = (point, previous, color) => {
-    const deltaX = previous ? point.x - previous.x : 0;
-    const deltaY = previous ? point.y - previous.y : 0;
-    const distance = Math.hypot(deltaX, deltaY);
-    const segments = Math.min(8, Math.max(1, Math.ceil(distance / 12)));
-    const directionX = distance ? deltaX / distance : 0;
-    const directionY = distance ? deltaY / distance : 0;
-    const perpendicularX = -directionY;
-    const perpendicularY = directionX;
-    const direction = Math.atan2(directionY, directionX);
 
-    for (let segment = 0; segment < segments; segment += 1) {
-      const progress = (segment + 1) / segments;
-      const x = previous ? previous.x + deltaX * progress : point.x;
-      const y = previous ? previous.y + deltaY * progress : point.y;
-      for (let strand = 0; strand < 3; strand += 1) {
-        const strandOffset = strand - 1;
-        const spread = strandOffset * 7 + (Math.random() - 0.5) * 3;
-        particles.push({
-          x: x + perpendicularX * spread,
-          y: y + perpendicularY * spread,
-          velocityX:
-            directionX * (8 + Math.random() * 10) +
-            perpendicularX * (Math.random() - 0.5) * 10,
-          velocityY:
-            directionY * (8 + Math.random() * 10) +
-            perpendicularY * (Math.random() - 0.5) * 10,
-          radius: 18 + Math.random() * 12,
-          life: 650 + Math.random() * 250,
-          age: 0,
-          phase: direction + strandOffset * 0.8 + (Math.random() - 0.5) * 0.15,
-          spin: strandOffset * 3 + (Math.random() - 0.5) * 0.75,
-          opacity: 0.001 + Math.random() * 0.0015,
-          color,
-        });
-      }
-    }
-    if (particles.length > 180) particles.splice(0, particles.length - 180);
+  const startDrawing = () => {
+    if (!frameId) frameId = window.requestAnimationFrame(drawFluidTrail);
   };
 
   resetPointerFluidLayer = () => {
-    particles.length = 0;
-    lastPoint = null;
+    trail.length = 0;
     context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
   };
+
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
   document.addEventListener(
@@ -4515,31 +4472,28 @@ function initializePointerFluid() {
       const target = event.target instanceof Element ? event.target : null;
       const surface = target?.closest(cardSurfaceSelector);
       if (surface && app.contains(surface)) {
-        particles.length = 0;
-        lastPoint = null;
+        trail.length = 0;
         context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
         return;
       }
 
-      const canvasBounds = canvas.getBoundingClientRect();
-      const point = {
-        x: ((event.clientX - canvasBounds.left) / canvasBounds.width) *
-          (canvas.width / pixelRatio),
-        y: ((event.clientY - canvasBounds.top) / canvasBounds.height) *
-          (canvas.height / pixelRatio),
-      };
-      const color = "#69736a";
-      addTrail(point, lastPoint, color);
-      lastPoint = point;
+      const bounds = canvas.getBoundingClientRect();
+      trail.push({
+        x: ((event.clientX - bounds.left) / bounds.width) * (canvas.width / pixelRatio),
+        y: ((event.clientY - bounds.top) / bounds.height) * (canvas.height / pixelRatio),
+        time: performance.now(),
+      });
+      if (trail.length > 48) trail.shift();
       startDrawing();
     },
     { passive: true },
   );
   document.addEventListener("pointerleave", () => {
-    lastPoint = null;
+    if (trail.length) trail[trail.length - 1].time = performance.now() - 560;
   });
   window.addEventListener("blur", () => {
-    lastPoint = null;
+    trail.length = 0;
+    context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
   });
 }
 async function initializeApplication() {
