@@ -3764,3 +3764,20 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   }
   .cookie-notice-accept { width: 100%; }
 }
+
+/* Center the sign-in/sign-up experience as a focused entry point. */
+.auth-layout:not(.onboarding-layout) {
+  min-height: calc(100svh - 68px);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  padding-block: clamp(32px, 7vh, 80px);
+}
+.auth-layout:not(.onboarding-layout) > div:first-child {
+  display: none;
+}
+.auth-layout:not(.onboarding-layout) > .auth-card {
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+}
