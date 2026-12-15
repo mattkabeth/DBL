@@ -68,12 +68,10 @@ body {
   .hero #pointer-fluid {
     display: block;
     position: absolute;
-    z-index: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    z-index: -1;
+    inset: 0;
     width: 100%;
-    height: 220px;
+    height: 100%;
     pointer-events: none;
   }
 }
