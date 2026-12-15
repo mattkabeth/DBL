@@ -3815,29 +3815,20 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
   text-align: center;
 }
 
-/* Single transparent SVG botanical frame for the public sign-in/sign-up screen. */
-main.auth-layout:not(.onboarding-layout)::before,
-main.auth-layout:not(.onboarding-layout)::after {
-  content: none !important;
-  display: none !important;
+/* Render the botanical SVG inside #app's stacking context, behind the auth UI. */
+#app:has(main.auth-layout:not(.onboarding-layout)) {
+  position: relative;
+  isolation: isolate;
 }
-body:has(main.auth-layout:not(.onboarding-layout))::before {
+#app:has(main.auth-layout:not(.onboarding-layout))::before {
   content: "";
   position: fixed;
   z-index: 0;
   inset: 0;
   pointer-events: none;
-  background-image: url("./assets/auth-botanical-frame.svg");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 100% 100%;
+  background: url("./assets/auth-botanical-frame.svg") center / 100% 100% no-repeat;
 }
-body:has(main.auth-layout:not(.onboarding-layout)) > #app {
+#app:has(main.auth-layout:not(.onboarding-layout)) > .shell {
   position: relative;
   z-index: 1;
-}
-@media (max-width: 760px) {
-  body:has(main.auth-layout:not(.onboarding-layout))::before {
-    background-size: 100% 100%;
-  }
 }
