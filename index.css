@@ -3830,9 +3830,9 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
   background-image:
     linear-gradient(
       to bottom,
-      var(--ivory) 0,
-      color-mix(in srgb, var(--ivory) 88%, transparent) 5.5rem,
-      transparent 13rem
+      color-mix(in srgb, var(--charcoal) 22%, transparent) 0,
+      color-mix(in srgb, var(--charcoal) 13%, transparent) 2.5rem,
+      transparent 8rem
     ),
     url("./assets/auth-botanical-frame.svg");
   background-repeat: no-repeat, no-repeat;
