@@ -3624,7 +3624,7 @@ function setAuthMode(mode) {
     toggle.disabled = Boolean(pendingAuthVerification);
   }
   if (modeSwitch) modeSwitch.hidden = mode === "recovery" || Boolean(pendingAuthVerification);
-  if (forgotPassword) forgotPassword.hidden = mode !== "signin";
+  if (forgotPassword) forgotPassword.hidden = mode !== "signin" || Boolean(pendingAuthVerification);
   if (passwordGroup) passwordGroup.hidden = mode === "signin";
   if (otpArea && !pendingAuthVerification) otpArea.hidden = true;
   const magicLinkButton = document.querySelector("#authMagicLink");
