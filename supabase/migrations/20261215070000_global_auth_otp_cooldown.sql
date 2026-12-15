@@ -9,6 +9,7 @@ create table if not exists private.auth_otp_rate_limits (
 );
 
 revoke all on table private.auth_otp_rate_limits from public, anon, authenticated;
+alter table private.auth_otp_rate_limits enable row level security;
 
 create or replace function public.reserve_auth_otp_slot(p_email_hash text)
 returns table (
