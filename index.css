@@ -3781,3 +3781,13 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   max-width: 560px;
   justify-self: center;
 }
+
+/* Give the centered auth card more room and center its heading. */
+.auth-layout:not(.onboarding-layout) > .auth-card {
+  max-width: 680px;
+}
+.auth-layout:not(.onboarding-layout) > .auth-card > h1,
+.auth-layout:not(.onboarding-layout) > .auth-card > .auth-intro,
+.auth-layout:not(.onboarding-layout) > .auth-card > .eyebrow {
+  text-align: center;
+}
