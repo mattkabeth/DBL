@@ -3597,3 +3597,75 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
 .account-security-form { display: grid; gap: 8px; margin-top: 14px; }
 .account-security-form .btn { justify-self: start; }
 #reauthCodeArea { padding-top: 8px; }
+
+
+/* Auth and workspace polish: clear, calm, and consistent with DBBLE's linen/forest system. */
+.workspace-head-dashboard {
+  background: var(--linen);
+  color: var(--charcoal);
+  border-bottom: 1px solid var(--border);
+}
+.workspace-head-dashboard::after { display: none; }
+.workspace-head-dashboard .workspace-heading-row {
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  flex-direction: row;
+}
+.workspace-heading-copy { margin-inline: 0; }
+.workspace-head-dashboard .eyebrow { color: var(--sage); }
+.workspace-head-dashboard h1 { color: var(--charcoal); }
+.workspace-head-dashboard .business { color: var(--text-muted); margin-inline: 0; }
+.workspace-role-chip {
+  margin: 4px 0 0 auto;
+  border-color: var(--border-strong);
+  background: var(--surface-low);
+  color: var(--sage);
+}
+.workspace-head-dashboard .workspace-tabs {
+  justify-content: flex-start;
+  border-bottom-color: var(--border);
+}
+.workspace-head-dashboard .workspace-tabs .tab { color: var(--text-muted); }
+.workspace-head-dashboard .workspace-tabs .tab:hover {
+  background: var(--surface-low);
+  color: var(--charcoal);
+}
+.workspace-head-dashboard .workspace-tabs .tab.active {
+  color: var(--sage);
+  border-bottom-color: var(--sage);
+}
+.workspace-layout > .panel,
+.workspace-layout > aside.panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-low);
+  box-shadow: none;
+}
+.workspace-layout > aside.panel { background: var(--linen); }
+.workspace-layout .milestone {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-low);
+}
+.auth-card { border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lift); }
+.auth-card .form-group { margin-bottom: 16px; }
+.auth-card #authOtpArea {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--linen);
+}
+.auth-card #authOtpArea[hidden] { display: none !important; }
+.auth-card #authPasswordFallback { justify-self: center; }
+.auth-card #authMagicLink { margin: 4px 0 12px; }
+.auth-card #authSubmitBtn[hidden] { display: none !important; }
+.auth-card #authPasswordGroup[hidden] { display: none !important; }
+.account-security-panel { border-color: var(--border); }
+@media (max-width: 760px) {
+  .workspace-head-dashboard .workspace-heading-row { flex-direction: column; align-items: flex-start; }
+  .workspace-role-chip { margin: 2px 0 0; }
+}
