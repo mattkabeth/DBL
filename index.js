@@ -4521,9 +4521,12 @@ function initializePointerFluid() {
         return;
       }
 
+      const canvasBounds = canvas.getBoundingClientRect();
       const point = {
-        x: event.clientX,
-        y: event.clientY,
+        x: ((event.clientX - canvasBounds.left) / canvasBounds.width) *
+          (canvas.width / pixelRatio),
+        y: ((event.clientY - canvasBounds.top) / canvasBounds.height) *
+          (canvas.height / pixelRatio),
       };
       const color = "#78917b";
       addTrail(point, lastPoint, color);
