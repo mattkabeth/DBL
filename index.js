@@ -4360,7 +4360,7 @@ function initializePointerFluid() {
   canvas.dataset.initialized = "true";
 
   const blockedSurfaces = [
-    ".project-card", ".cta-layout", ".deliverable", ".apply-card",
+    ".project-card", ".cta-layout", ".deliverable", ".apply-card", ".hero-image",
     ".info-card", ".panel", ".milestone", ".auth-card", ".empty",
     ".filter-group", ".account-choice label", "button", "a",
     "input", "select", "textarea", "[role='dialog']",
