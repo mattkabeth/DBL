@@ -37,6 +37,8 @@ let postAuthRoute = null;
 let authMode = "signup";
 let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") === "true";
 let authStateReady = false;
+let pendingAuthVerification = null;
+let authRequestInFlight = false;
 
 
 let app;
@@ -3583,6 +3585,10 @@ function initializeBusinessRoute() {
 }
 
 function setAuthMode(mode) {
+  if (pendingAuthVerification && mode !== authMode) {
+    setAuthNotice("Verify the code sent to your email before changing authentication methods.", "info");
+    return;
+  }
   authMode = mode;
   const signupFields = document.querySelector("#authSignupFields");
   const nameInput = document.querySelector("#accountName");
@@ -3595,65 +3601,37 @@ function setAuthMode(mode) {
   const toggle = document.querySelector("#authModeToggle");
   const modeSwitch = document.querySelector(".auth-signin");
   const forgotPassword = document.querySelector("#authForgotPassword");
-  const magicLinkButton = document.querySelector("#authMagicLink");
   const otpArea = document.querySelector("#authOtpArea");
   const passwordGroup = document.querySelector("#authPasswordGroup");
-  const submitButton = document.querySelector("#authSubmitBtn");
-
+  const socialOptions = document.querySelector("#authSocialOptions");
   if (signupFields) signupFields.hidden = mode !== "signup";
   if (nameInput) nameInput.required = mode === "signup";
   if (passwordInput) {
-    passwordInput.autocomplete =
-      mode === "signin" ? "current-password" : "new-password";
+    passwordInput.required = mode === "signup" || mode === "recovery";
+    passwordInput.autocomplete = mode === "signin" ? "off" : "new-password";
   }
-  if (passwordLabel) {
-    passwordLabel.textContent = mode === "recovery" ? "New password" : "Password";
-  }
-  if (title) {
-    title.textContent =
-      mode === "signup"
-        ? "Create your account"
-        : mode === "recovery"
-          ? "Choose a new password"
-          : "Welcome back";
-  }
-  if (description) {
-    description.textContent =
-      mode === "signup"
-        ? "Create an account to start building your portfolio or posting real projects."
-        : mode === "recovery"
-          ? "Set a new password for your DBBLE account."
-          : "Sign in to continue to your DBBLE workspace.";
-  }
-  if (submit) {
-    submit.textContent =
-      mode === "signup"
-        ? "Create account"
-        : mode === "recovery"
-          ? "Update password"
-          : "Sign in";
-  }
-  if (prompt) {
-    prompt.textContent =
-      mode === "signup"
-        ? "Already have an account?"
-        : "New to DBBLE?";
-  }
+  if (passwordLabel) passwordLabel.textContent = mode === "recovery" ? "New password" : "Password";
+  if (title) title.textContent = mode === "signup" ? "Create your account" : mode === "recovery" ? "Choose a new password" : "Welcome back";
+  if (description) description.textContent = mode === "signup"
+    ? "Create your account. We'll email you a one-time code before activating access."
+    : mode === "recovery"
+      ? "Set a new password for your DBBLE account."
+      : "Enter your email and we'll send a one-time sign-in code.";
+  if (submit) submit.textContent = mode === "signup" ? "Create account" : mode === "recovery" ? "Update password" : "Send sign-in code";
+  if (prompt) prompt.textContent = mode === "signup" ? "Already have an account?" : "New to DBBLE?";
   if (toggle) {
     toggle.textContent = mode === "signup" ? "Sign in" : "Create an account";
+    toggle.disabled = Boolean(pendingAuthVerification);
   }
-  if (modeSwitch) modeSwitch.hidden = mode === "recovery";
+  if (modeSwitch) modeSwitch.hidden = mode === "recovery" || Boolean(pendingAuthVerification);
   if (forgotPassword) forgotPassword.hidden = mode !== "signin";
-  if (magicLinkButton) magicLinkButton.hidden = mode !== "signin";
-  if (otpArea && mode !== "signin") otpArea.hidden = true;
-  if (otpArea && mode !== "signin") {
-    const otpInput = document.querySelector("#authOtpCode");
-    if (otpInput) otpInput.value = "";
-  }
-  if (passwordGroup) passwordGroup.hidden = false;
-  if (submitButton) submitButton.hidden = false;
-  const socialOptions = document.querySelector("#authSocialOptions");
-  if (socialOptions) socialOptions.hidden = mode === "recovery";
+  if (passwordGroup) passwordGroup.hidden = mode === "signin";
+  if (otpArea && !pendingAuthVerification) otpArea.hidden = true;
+  const magicLinkButton = document.querySelector("#authMagicLink");
+  if (magicLinkButton) magicLinkButton.hidden = true;
+  const passwordFallback = document.querySelector("#authPasswordFallback");
+  if (passwordFallback) passwordFallback.hidden = true;
+  if (socialOptions) socialOptions.hidden = true;
 }
 function setAuthNotice(message, kind = "info") {
   const notice = document.querySelector("#authNotice");
@@ -3968,127 +3946,118 @@ function initializeAuthRoute() {
   const authForm = document.querySelector("#authForm");
   const signedInPanel = document.querySelector("#authSignedIn");
   if (!authForm || !signedInPanel) return;
-
-  if (currentUser && !passwordRecoveryPending) {
+  if (currentUser && !passwordRecoveryPending && !pendingAuthVerification) {
     showSignedInAuthPanel();
     return;
   }
-
   authForm.hidden = false;
   signedInPanel.hidden = true;
   const toggle = document.querySelector("#authModeToggle");
   const forgotPassword = document.querySelector("#authForgotPassword");
   const emailInput = document.querySelector("#accountEmail");
-  const magicLinkButton = document.querySelector("#authMagicLink");
   const otpArea = document.querySelector("#authOtpArea");
   const otpInput = document.querySelector("#authOtpCode");
   const verifyOtpButton = document.querySelector("#authVerifyOtp");
-  const passwordFallback = document.querySelector("#authPasswordFallback");
+  const resendOtpButton = document.querySelector("#authResendOtp");
   const passwordGroup = document.querySelector("#authPasswordGroup");
-  const passwordSubmit = document.querySelector("#authSubmitBtn");
-  toggle.onclick = () => setAuthMode(authMode === "signup" ? "signin" : "signup");
-  setAuthMode(passwordRecoveryPending ? "recovery" : "signup");
-
-  if (magicLinkButton) {
-    magicLinkButton.onclick = async () => {
-      const email = String(emailInput.value || "").trim().toLowerCase();
-      if (!emailInput.reportValidity()) return;
-      magicLinkButton.disabled = true;
-      try {
-        const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
-        const { error } = await supabase.auth.signInWithOtp({
-          email,
-          options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
-        });
-        if (error) throw error;
-        otpArea.hidden = false;
-        if (passwordGroup) passwordGroup.hidden = true;
-        if (passwordSubmit) passwordSubmit.hidden = true;
-        otpInput.focus();
-        setAuthNotice("If an account exists for that address, a sign-in code has been sent.", "success");
-      } catch (error) {
-        console.error("DBBLE sign-in code request failed:", error);
-        setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a sign-in code. Please try again."), "error");
-      } finally {
-        if (magicLinkButton.isConnected) magicLinkButton.disabled = false;
-      }
-    };
+  const submit = document.querySelector("#authSubmitBtn");
+  const socialOptions = document.querySelector("#authSocialOptions");
+  setAuthMode(passwordRecoveryPending ? "recovery" : pendingAuthVerification?.mode || authMode || "signup");
+  if (socialOptions) socialOptions.hidden = true;
+  if (pendingAuthVerification) {
+    emailInput.value = pendingAuthVerification.email;
+    emailInput.readOnly = true;
+    otpArea.hidden = false;
+    passwordGroup.hidden = true;
+    submit.hidden = true;
+    if (toggle) toggle.disabled = true;
+    otpInput.required = true;
+  } else {
+    emailInput.readOnly = false;
+    otpArea.hidden = true;
+    if (submit) submit.hidden = false;
   }
-  if (passwordFallback) {
-    passwordFallback.onclick = () => {
-      otpArea.hidden = true;
+  if (toggle) toggle.onclick = () => {
+    if (pendingAuthVerification || authRequestInFlight) return;
+    setAuthMode(authMode === "signup" ? "signin" : "signup");
+  };
+  if (forgotPassword) forgotPassword.onclick = async () => {
+    if (pendingAuthVerification || authRequestInFlight) return;
+    const email = String(emailInput.value || "").trim().toLowerCase();
+    if (!emailInput.reportValidity()) return;
+    forgotPassword.disabled = true;
+    try {
+      const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      setAuthNotice("If an account exists for that email address, a password reset link is on its way.", "success");
+    } catch (error) {
+      console.error("DBBLE password reset request failed:", error);
+      setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a reset link. Please try again."), "error");
+    } finally {
+      if (forgotPassword.isConnected) forgotPassword.disabled = false;
+    }
+  };
+  if (resendOtpButton) resendOtpButton.onclick = async () => {
+    if (!pendingAuthVerification || authRequestInFlight) return;
+    authRequestInFlight = true;
+    resendOtpButton.disabled = true;
+    try {
+      const result = pendingAuthVerification.type === "signup"
+        ? await supabase.auth.resend({ type: "signup", email: pendingAuthVerification.email })
+        : await supabase.auth.signInWithOtp({ email: pendingAuthVerification.email, options: { shouldCreateUser: false } });
+      if (result.error) throw result.error;
       otpInput.value = "";
-      if (passwordGroup) passwordGroup.hidden = false;
-      if (passwordSubmit) passwordSubmit.hidden = false;
-      document.querySelector("#accountPassword")?.focus();
-    };
-  }
-  if (verifyOtpButton) {
-    verifyOtpButton.onclick = async () => {
-      const email = String(emailInput.value || "").trim().toLowerCase();
-      const token = String(otpInput.value || "").trim();
-      if (!emailInput.reportValidity() || !otpInput.reportValidity() || !token) return;
-      verifyOtpButton.disabled = true;
-      try {
-        const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-        if (error) throw error;
-        currentUser = data.user;
-        await ensureProfileExists(data.user);
-        navigateAfterAuthentication(data.user);
-        toast("Welcome back.");
-      } catch (error) {
-        console.error("DBBLE sign-in code verification failed:", error);
-        setAuthNotice(friendlyAuthErrorMessage(error, "That code couldn't be verified. Request a new one and try again."), "error");
-      } finally {
-        if (verifyOtpButton.isConnected) verifyOtpButton.disabled = false;
-      }
-    };
-  }
-
-  if (forgotPassword) {
-    forgotPassword.onclick = async () => {
-      const email = String(emailInput.value || "").trim().toLowerCase();
-      if (!emailInput.reportValidity()) return;
-
-      forgotPassword.disabled = true;
-      const notice = document.querySelector("#authNotice");
-      notice.hidden = true;
-
-      try {
-        const siteUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
-        const redirectTo = siteUrl.toString();
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo,
-        });
-        if (error) throw error;
-        setAuthNotice(
-          "If an account exists for that email address, a password reset link is on its way.",
-          "success",
-        );
-      } catch (error) {
-        console.error("DBBLE password reset request failed:", error);
-        setAuthNotice(
-          friendlyAuthErrorMessage(error, "We couldn't send a reset link. Please try again."),
-          "error",
-        );
-      } finally {
-        if (forgotPassword.isConnected) forgotPassword.disabled = false;
-      }
-    };
-  }
-
+      setAuthNotice("A new verification code has been requested. Use the newest code in your inbox.", "success");
+    } catch (error) {
+      console.error("DBBLE verification code resend failed:", error);
+      setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't resend the code. Please wait before trying again."), "error");
+    } finally {
+      authRequestInFlight = false;
+      if (resendOtpButton.isConnected) resendOtpButton.disabled = false;
+    }
+  };
+  if (verifyOtpButton) verifyOtpButton.onclick = async () => {
+    if (!pendingAuthVerification || authRequestInFlight) return;
+    const email = pendingAuthVerification.email;
+    const token = String(otpInput.value || "").trim();
+    if (!otpInput.reportValidity() || !/^[0-9]{6}$/.test(token)) {
+      setAuthNotice("Enter the six-digit code from your email.", "error");
+      otpInput.focus();
+      return;
+    }
+    authRequestInFlight = true;
+    verifyOtpButton.disabled = true;
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({ email, token, type: pendingAuthVerification.type });
+      if (error) throw error;
+      if (!data.user || !data.session) throw new Error("Verification did not create an authenticated session.");
+      pendingAuthVerification = null;
+      currentUser = data.user;
+      await ensureProfileExists(data.user);
+      navigateAfterAuthentication(data.user);
+      toast(authMode === "signup" ? "Your DBBLE account is verified and ready." : "Welcome back.");
+    } catch (error) {
+      console.error("DBBLE OTP verification failed:", error);
+      setAuthNotice(friendlyAuthErrorMessage(error, "That code is invalid or expired. Request a new code and try again."), "error");
+    } finally {
+      authRequestInFlight = false;
+      if (verifyOtpButton.isConnected) verifyOtpButton.disabled = false;
+    }
+  };
   authForm.onsubmit = async (event) => {
     event.preventDefault();
-    if (!authForm.reportValidity()) return;
-
+    if (pendingAuthVerification) {
+      setAuthNotice("Verification is required to continue. Enter the code sent to your email.", "error");
+      otpInput.focus();
+      return;
+    }
+    if (authRequestInFlight || !authForm.reportValidity()) return;
     const values = new FormData(authForm);
     const email = String(values.get("email") || "").trim().toLowerCase();
     const password = String(values.get("password") || "");
-    const submit = document.querySelector("#authSubmitBtn");
-    const notice = document.querySelector("#authNotice");
-    notice.hidden = true;
-    submit.disabled = true;
-
+    authRequestInFlight = true;
+    if (submit) submit.disabled = true;
     try {
       if (authMode === "recovery") {
         const { data, error } = await supabase.auth.updateUser({ password });
@@ -4096,83 +4065,77 @@ function initializeAuthRoute() {
         currentUser = data.user || currentUser;
         navigateAfterAuthentication(currentUser);
         toast("Your password has been updated.");
-      } else if (authMode === "signup") {
+        return;
+      }
+      if (authMode === "signin") {
+        sessionStorage.removeItem("dbble-oauth-context");
+        const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+        if (error) throw error;
+        pendingAuthVerification = { email, type: "email", mode: "signin" };
+        emailInput.value = email;
+        emailInput.readOnly = true;
+        otpArea.hidden = false;
+        passwordGroup.hidden = true;
+        submit.hidden = true;
+        if (toggle) toggle.disabled = true;
+        otpInput.required = true;
+        otpInput.value = "";
+        otpInput.focus();
+        setAuthNotice("A six-digit sign-in code has been sent. You must verify it before DBBLE grants access.", "success");
+        return;
+      }
+      if (authMode === "signup") {
         sessionStorage.removeItem("dbble-oauth-context");
         const displayName = String(values.get("name") || "").trim();
         const preferredAccountType = String(values.get("role") || "Talent");
-        const emailRedirectTo = new URL(
-          import.meta.env.BASE_URL,
-          window.location.origin,
-        ).toString();
         const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo,
-            data: {
-              display_name: displayName,
-              preferred_account_type: preferredAccountType,
-            },
-          },
+          email, password,
+          options: { data: { display_name: displayName, preferred_account_type: preferredAccountType } },
         });
         if (error) {
           const authCode = String(error.code || error.error_code || "").toLowerCase();
           const authMessage = String(error.message || "").toLowerCase();
           if (authCode === "user_already_exists" || authMessage.includes("already registered")) {
             setAuthMode("signin");
-            setAuthNotice(
-              "An account may already be associated with this email. Sign in instead, or use Forgot password if you need to reset your password.",
-              "info",
-            );
+            setAuthNotice("An account may already be associated with this email. Sign in to request a verification code.", "info");
             return;
           }
           throw error;
         }
-
-        // Supabase intentionally returns an obfuscated user with no identities
-        // for duplicate emails when email-enumeration protection is enabled.
-        // No confirmation email is sent in this case; guide the person to sign in.
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           setAuthMode("signin");
-          setAuthNotice(
-            "An account may already be associated with this email. Sign in instead, or use Forgot password if you need to reset your password.",
-            "info",
-          );
+          setAuthNotice("An account may already be associated with this email. Sign in to request a verification code.", "info");
           return;
         }
-
-        if (data.session && data.user) {
-          currentUser = data.user;
-          await ensureProfileExists(data.user);
-          navigateAfterAuthentication(data.user);
-          toast("Your DBBLE account is ready.");
-        } else {
-          setAuthNotice(
-            "Account created. Check your inbox for the confirmation link, then return here to sign in.",
-            "success",
-          );
-          setAuthMode("signin");
+        let verificationType = "signup";
+        if (data.session) {
+          const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+          currentUser = null;
+          currentProfile = null;
+          currentBusiness = null;
+          if (signOutError) throw signOutError;
+          const { error: otpError } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+          if (otpError) throw otpError;
+          verificationType = "email";
         }
-      } else {
-        sessionStorage.removeItem("dbble-oauth-context");
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-        currentUser = data.user;
-        await ensureProfileExists(data.user);
-        navigateAfterAuthentication(data.user);
-        toast("Welcome back.");
+        pendingAuthVerification = { email, type: verificationType, mode: "signup" };
+        emailInput.value = email;
+        emailInput.readOnly = true;
+        otpArea.hidden = false;
+        passwordGroup.hidden = true;
+        submit.hidden = true;
+        if (toggle) toggle.disabled = true;
+        otpInput.required = true;
+        otpInput.value = "";
+        otpInput.focus();
+        setAuthNotice("Your account is pending verification. Enter the six-digit email code before accessing DBBLE.", "success");
       }
     } catch (error) {
       console.error("DBBLE authentication failed:", error);
-      setAuthNotice(
-        friendlyAuthErrorMessage(error),
-        "error",
-      );
+      setAuthNotice(friendlyAuthErrorMessage(error), "error");
     } finally {
-      if (submit.isConnected) submit.disabled = false;
+      authRequestInFlight = false;
+      if (submit?.isConnected && !pendingAuthVerification) submit.disabled = false;
     }
   };
 }
@@ -4570,6 +4533,13 @@ async function initializeApplication() {
 
   supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
+    if (pendingAuthVerification && session?.user && event !== "SIGNED_OUT") {
+      currentUser = null;
+      currentProfile = null;
+      currentBusiness = null;
+      updateAuthNavigation();
+      return;
+    }
     currentUser = session?.user || null;
     if (!currentUser) {
       currentProfile = null;
