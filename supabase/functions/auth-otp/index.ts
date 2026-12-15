@@ -124,6 +124,11 @@ Deno.serve(async (request: Request) => {
       endpoint = "/auth/v1/resend";
       authPayload = { email, type: "signup" };
       break;
+    case "recover":
+    case "resend-recovery":
+      endpoint = "/auth/v1/recover";
+      authPayload = { email };
+      break;
     default:
       return json({ message: "Unsupported verification action." }, 400);
   }
