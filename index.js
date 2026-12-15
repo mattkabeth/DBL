@@ -4346,20 +4346,17 @@ function handleDocumentChange(event) {
 }
 function initializeMouseAccent() {
   if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  let frame = 0;
-  let latestX = -500;
-  let latestY = -500;
+  const accent = document.createElement("div");
+  accent.id = "mouse-accent";
+  accent.setAttribute("aria-hidden", "true");
+  document.body.append(accent);
   document.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
-    latestX = event.clientX;
-    latestY = event.clientY;
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      document.documentElement.style.setProperty("--mouse-x", latestX + "px");
-      document.documentElement.style.setProperty("--mouse-y", latestY + "px");
-      frame = 0;
-    });
+    accent.style.transform = "translate3d(" + event.clientX + "px, " + event.clientY + "px, 0) translate(-50%, -50%)";
+    accent.classList.add("is-visible");
   }, { passive: true });
+  document.addEventListener("pointerleave", () => accent.classList.remove("is-visible"));
+  document.addEventListener("pointerenter", () => accent.classList.add("is-visible"));
 }
 async function initializeApplication() {
   if (initializationStarted) return;
