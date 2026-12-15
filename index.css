@@ -2339,8 +2339,7 @@ html[data-theme="contrast"] {
   --focus-ring: rgba(225, 208, 188, .35);
 }
 
-/* Remove cursor trails, decorative waves, glow, and unnecessary motion. */
-#pointer-fluid { display: none !important; }
+/* Keep the cursor effect available on fine-pointer devices. */
 .wave-divider { display: none !important; }
 *, *::before, *::after { box-shadow: none !important; }
 :where(button, a, .project-card, .panel, .tab, .field) { transition: color .14s ease, background-color .14s ease, border-color .14s ease !important; }
