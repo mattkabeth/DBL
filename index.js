@@ -3786,14 +3786,17 @@ function initializeAccountSecurityPanel() {
     if (!button) return;
     button.disabled = true;
     try { await action(); }
-    finally { if (button.isConnected) button.disabled = false; }
+    finally {
+      if (button.isConnected) button.disabled = false;
+      if (button?.id === "requestReauthCode") updateOtpResendButton(currentUser?.email || "");
+    }
   };
 
   requestButton.onclick = async () => withBusyButton(requestButton, async () => {
     try {
       codeInput.value = "";
-      const { error } = await supabase.auth.reauthenticate();
-      if (error) throw error;
+      await requestAuthOtp("reauth", { email: currentUser?.email || "" });
+      startOtpResendCountdown(currentUser.email);
       codeArea.hidden = false;
       codeInput.focus();
       showNotice("A verification code has been sent to your current email address. It expires shortly.", "success");
@@ -3984,15 +3987,23 @@ function setOtpResendCooldown(email, seconds = 120) {
 }
 
 function updateOtpResendButton(email) {
-  const button = document.querySelector("#authResendOtp");
-  if (!button) return;
   const remaining = getOtpCooldownRemaining(email);
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;
-  button.disabled = remaining > 0 || authRequestInFlight;
-  button.textContent = remaining > 0
-    ? `Resend code in ${minutes}:${String(seconds).padStart(2, "0")}`
-    : "Resend code";
+  const countdown = `${minutes}:${String(seconds).padStart(2, "0")}`;
+  const resendButton = document.querySelector("#authResendOtp");
+  if (resendButton) {
+    resendButton.disabled = remaining > 0 || authRequestInFlight;
+    resendButton.textContent = remaining > 0 ? `Resend code in ${countdown}` : "Resend code";
+  }
+  const reauthButton = document.querySelector("#requestReauthCode");
+  if (reauthButton) {
+    if (!reauthButton.dataset.idleLabel) reauthButton.dataset.idleLabel = reauthButton.textContent.trim() || "Send verification code";
+    reauthButton.disabled = remaining > 0 || authRequestInFlight;
+    reauthButton.textContent = remaining > 0
+      ? `Request another code in ${countdown}`
+      : reauthButton.dataset.idleLabel;
+  }
 }
 
 function startOtpResendCountdown(email) {
