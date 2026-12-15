@@ -3976,8 +3976,8 @@ function getOtpCooldownRemaining(email) {
   return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
 }
 
-function setOtpResendCooldown(email, seconds = 120) {
-  const duration = Math.max(1, Math.min(120, Number(seconds) || 120));
+function setOtpResendCooldown(email, seconds = 60) {
+  const duration = Math.max(1, Math.min(60, Number(seconds) || 60));
   localStorage.setItem(otpCooldownStorageKey(email), String(Date.now() + duration * 1000));
 }
 
