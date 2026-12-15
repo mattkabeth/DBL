@@ -570,13 +570,12 @@ function render(scrollTarget = null) {
   const route = routeFor(hash);
   const shell = cloneTemplate("app-shell-template");
   resetPointerFluidLayer();
-  const pointerFluid = app.querySelector("#pointer-fluid");
   const shellElement = shell.querySelector(".shell");
   shell
     .querySelector("[data-route-content]")
     .replaceWith(cloneTemplate(templateForRoute(route)));
   activeRoute = route;
-  app.replaceChildren(pointerFluid, shell);
+  app.replaceChildren(shell);
   void shellElement.offsetWidth;
   shellElement.classList.add("page-enter");
   updateActiveNavigation(hash, route);
@@ -4516,17 +4515,6 @@ function initializePointerFluid() {
       const target = event.target instanceof Element ? event.target : null;
       const surface = target?.closest(cardSurfaceSelector);
       if (surface && app.contains(surface)) {
-        particles.length = 0;
-        lastPoint = null;
-        context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
-        return;
-      }
-
-      const lowerBackground = app.querySelector(".workspace-head-dashboard");
-      const lowerBackgroundTop = lowerBackground
-        ? lowerBackground.getBoundingClientRect().bottom
-        : null;
-      if (lowerBackgroundTop === null || event.clientY < lowerBackgroundTop) {
         particles.length = 0;
         lastPoint = null;
         context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
