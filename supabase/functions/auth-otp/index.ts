@@ -146,10 +146,11 @@ Deno.serve(async (request: Request) => {
           message: authData.msg || authData.message || authData.error_description || "We couldn't send your verification code.",
           code: authData.code || authData.error_code || "",
         },
+        cooldownSeconds: 120,
       });
     }
 
-    return json({ authData });
+    return json({ authData, cooldownSeconds: 120 });
   } catch (error) {
     console.error("Supabase Auth OTP request failed:", error);
     return json({ message: "We couldn't contact the verification service. Please try again." }, 503);
