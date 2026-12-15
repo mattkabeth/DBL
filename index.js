@@ -41,7 +41,7 @@ let authStateReady = false;
 
 let app;
 let activeRoute = null;
-let resetPointerFluidLayer = () => {};
+let pointerFluidCanvas = null;
 const appearanceModes = new Set(["light", "contrast", "dark"]);
 let currentTheme = "light";
 const textSizeLevels = new Set(["medium", "large", "extra-large"]);
@@ -576,6 +576,7 @@ function render(scrollTarget = null) {
     .replaceWith(cloneTemplate(templateForRoute(route)));
   activeRoute = route;
   app.replaceChildren(shell);
+  initializePointerFluid();
   void shellElement.offsetWidth;
   shellElement.classList.add("page-enter");
   updateActiveNavigation(hash, route);
@@ -4347,11 +4348,17 @@ function handleDocumentChange(event) {
   applyTextSize();
 }
 function initializePointerFluid() {
-  const canvas = document.querySelector("#pointer-fluid");
+  pointerFluidCanvas ||= document.querySelector("#pointer-fluid");
+  const canvas = pointerFluidCanvas;
+  const hero = document.querySelector(".hero");
+  if (!canvas || !hero) return;
+  hero.prepend(canvas);
+  if (canvas.dataset.initialized === "true") return;
   if (
     !window.matchMedia("(hover: hover) and (pointer: fine)").matches ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   ) return;
+  canvas.dataset.initialized = "true";
 
   const blockedSurfaces = [
     ".project-card", ".cta-layout", ".deliverable", ".apply-card",
@@ -4375,7 +4382,6 @@ async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
-  initializePointerFluid();
   const savedAppearance = localStorage.getItem("dbl-appearance");
   currentTheme = appearanceModes.has(savedAppearance)
     ? savedAppearance
