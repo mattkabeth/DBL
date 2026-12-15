@@ -3353,7 +3353,7 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
     z-index: 9999 !important;
     opacity: 0;
     transform: translate3d(-50%, -50%, 0);
-    background: radial-gradient(circle, rgba(34, 42, 34, 0.10) 0%, rgba(34, 42, 34, 0.05) 42%, rgba(34, 42, 34, 0) 76%);
+    background: radial-gradient(circle, rgba(34, 42, 34, 0.30) 0%, rgba(34, 42, 34, 0.18) 42%, rgba(34, 42, 34, 0) 100%);
     filter: drop-shadow(0 0 2px rgba(25, 32, 25, 0.06));
     transition: opacity 100ms ease;
     will-change: transform;
@@ -3361,7 +3361,7 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   #mouse-accent.is-visible { opacity: 1; }
   html[data-theme="dark"] #mouse-accent,
   html[data-theme="contrast"] #mouse-accent {
-    background: radial-gradient(circle, rgba(190, 211, 183, 0.12) 0%, rgba(190, 211, 183, 0.06) 42%, rgba(190, 211, 183, 0) 76%);
+    background: radial-gradient(circle, rgba(190, 211, 183, 0.30) 0%, rgba(190, 211, 183, 0.18) 42%, rgba(190, 211, 183, 0) 100%);
     filter: drop-shadow(0 0 3px rgba(174, 205, 165, 0.10));
   }
 }
