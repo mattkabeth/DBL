@@ -3853,6 +3853,7 @@ async function signOutCurrentUser() {
   postAuthRoute = null;
   currentProfile = null;
   currentBusiness = null;
+  localStorage.removeItem("dbble-auth-otp-version");
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
   sessionStorage.removeItem("dbble-oauth-context");
@@ -4032,6 +4033,7 @@ function initializeAuthRoute() {
       const { data, error } = await supabase.auth.verifyOtp({ email, token, type: pendingAuthVerification.type });
       if (error) throw error;
       if (!data.user || !data.session) throw new Error("Verification did not create an authenticated session.");
+      localStorage.setItem("dbble-auth-otp-version", "v1");
       pendingAuthVerification = null;
       currentUser = data.user;
       await ensureProfileExists(data.user);
@@ -4548,6 +4550,7 @@ async function initializeApplication() {
     updateAuthNavigation();
 
     if (event === "PASSWORD_RECOVERY") {
+      localStorage.setItem("dbble-auth-otp-version", "v1");
       passwordRecoveryPending = true;
       sessionStorage.setItem("dbble-password-recovery", "true");
       history.replaceState(null, "", "#auth");
@@ -4572,7 +4575,17 @@ async function initializeApplication() {
   // Listen before restoring the stored session so recovery callbacks are not missed.
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) console.error("Unable to restore DBBLE session:", sessionError);
-  currentUser = sessionData?.session?.user || currentUser;
+  const restoredSessionUser = sessionData?.session?.user || null;
+  if (restoredSessionUser && localStorage.getItem("dbble-auth-otp-version") !== "v1") {
+    // Sessions issued before mandatory OTP are not grandfathered into the new auth policy.
+    const { error: legacySignOutError } = await supabase.auth.signOut({ scope: "local" });
+    if (legacySignOutError) console.error("Unable to clear a pre-OTP session:", legacySignOutError);
+    currentUser = null;
+    currentProfile = null;
+    currentBusiness = null;
+  } else {
+    currentUser = restoredSessionUser || currentUser;
+  }
   if (currentUser) {
     try {
       await ensureProfileExists(currentUser);
