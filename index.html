@@ -713,12 +713,13 @@
             <div id="authOtpArea" hidden>
               <label for="authOtpCode">Sign-in code</label>
               <input class="field" id="authOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="Enter the code from your email" />
-              <button class="btn btn-primary auth-submit" id="authVerifyOtp" type="button">Verify and sign in</button>
-              <button class="text-link auth-mode-toggle" id="authPasswordFallback" type="button">Use password instead</button>
+              <button class="btn btn-primary auth-submit" id="authVerifyOtp" type="button">Verify and continue</button>
+              <button class="text-link auth-mode-toggle" id="authResendOtp" type="button">Resend code</button>
+              
             </div>
             <button id="authSubmitBtn" class="btn btn-primary auth-submit" type="submit">Create account</button>
             <p id="authNotice" class="form-notice" role="status" aria-live="polite" hidden></p>
-            <div id="authSocialOptions" class="auth-social-options">
+            <div id="authSocialOptions" class="auth-social-options" hidden>
               <div class="auth-social-divider"><span>Or continue with</span></div>
               <div class="auth-social-primary">
                 <button class="btn btn-social btn-social-primary" type="button" data-oauth-provider="google">Google</button>
