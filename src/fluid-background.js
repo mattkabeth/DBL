@@ -36,8 +36,8 @@ let config = {
     PRESSURE: 0.8,
     PRESSURE_ITERATIONS: 12,
     CURL: 12,
-    SPLAT_RADIUS: 0.32,
-    SPLAT_FORCE: 2600,
+    SPLAT_RADIUS: 0.18,
+    SPLAT_FORCE: 1200,
     SHADING: false,
     COLORFUL: false,
     COLOR_UPDATE_SPEED: 10,
@@ -502,7 +502,7 @@ const displayShaderSource = `
 
         float a = max(c.r, max(c.g, c.b));
         // Keep the simulation as a barely visible background wash.
-        gl_FragColor = vec4(c * 0.18, a * 0.18);
+        gl_FragColor = vec4(c * 0.035, a * 0.035);
     }
 `;
 
@@ -1420,7 +1420,7 @@ function correctDeltaY (delta) {
     return delta;
 }
 
-function generateColor () { return { r: 0.16, g: 0.19, b: 0.16 }; }
+function generateColor () { return { r: 0.075, g: 0.09, b: 0.075 }; }
 
 function HSVtoRGB (h, s, v) {
     let r, g, b, i, f, p, q, t;
