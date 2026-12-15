@@ -3368,3 +3368,118 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
 @media (prefers-reduced-motion: reduce) {
   #mouse-accent { display: none !important; }
 }
+
+/* Marketplace filter checkboxes: intentional compact controls for dark and light themes. */
+.filter-group .check {
+  min-height: 34px;
+  gap: 11px;
+  padding: 5px 2px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.filter-group .check input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  min-height: 17px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.filter-group .check input[type="checkbox"]::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid #fff;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg) scale(0);
+  transform-origin: center;
+  transition: transform 120ms ease;
+}
+.filter-group .check input[type="checkbox"]:checked {
+  border-color: var(--sage);
+  background: var(--sage);
+}
+.filter-group .check input[type="checkbox"]:checked::before {
+  transform: rotate(-45deg) scale(1);
+}
+.filter-group .check input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.filter-group .check:has(input:checked) {
+  color: var(--charcoal);
+}
+
+/* Consistent text-field breathing room prevents glyphs clipping against control edges. */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 12px 14px;
+  line-height: 1.45;
+}
+:where(textarea) {
+  min-height: 108px;
+  padding-block: 12px;
+  line-height: 1.55;
+}
+
+/* Business project publishing: clearer hierarchy and more comfortable field spacing. */
+#projectForm {
+  row-gap: 5px;
+}
+#projectForm .project-form-intro {
+  max-width: 660px;
+  margin: 2px 0 12px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--sage);
+  border-radius: 6px;
+  background: var(--surface);
+  line-height: 1.65;
+}
+#projectForm > .form-group {
+  gap: 8px;
+  margin: 7px 0;
+}
+#projectForm > .form-group > label {
+  line-height: 1.4;
+}
+#projectForm .field {
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px 14px;
+  border-radius: 7px;
+  line-height: 1.45;
+}
+#projectForm .textarea {
+  min-height: 112px;
+  padding: 12px 14px;
+  line-height: 1.55;
+}
+#projectForm > .form-group:has(#newProjectTitle) .field {
+  font-size: 15px;
+}
+#projectForm > .form-group:has(#newProjectDeliverables)::before {
+  margin-top: 10px;
+}
+@media (max-width: 640px) {
+  #projectForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #projectForm > .form-group,
+  #projectForm > #projectFormNotice,
+  #projectForm > .card-top {
+    grid-column: 1 / -1;
+  }
+}
+
