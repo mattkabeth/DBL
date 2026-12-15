@@ -4080,15 +4080,27 @@ function initializeAuthRoute() {
     const email = String(emailInput.value || "").trim().toLowerCase();
     if (!emailInput.reportValidity()) return;
     forgotPassword.disabled = true;
+    authRequestInFlight = true;
     try {
-      const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) throw error;
-      setAuthNotice("If an account exists for that email address, a password reset link is on its way.", "success");
+      await requestAuthOtp("recover", { email });
+      authMode = "recovery";
+      savePendingAuthVerification({ email, type: "recovery", mode: "recovery" });
+      setAuthMode("recovery");
+      emailInput.value = email;
+      emailInput.readOnly = true;
+      otpArea.hidden = false;
+      passwordGroup.hidden = true;
+      submit.hidden = true;
+      otpInput.required = true;
+      otpInput.value = "";
+      startOtpResendCountdown(email);
+      otpInput.focus();
+      setAuthNotice("If an account exists for that address, a password-reset code has been sent. Enter it to continue.", "success");
     } catch (error) {
-      console.error("DBBLE password reset request failed:", error);
-      setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a reset link. Please try again."), "error");
+      console.error("DBBLE password reset code request failed:", error);
+      setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a password-reset code. Please try again."), "error");
     } finally {
+      authRequestInFlight = false;
       if (forgotPassword.isConnected) forgotPassword.disabled = false;
     }
   };
