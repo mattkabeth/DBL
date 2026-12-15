@@ -3717,3 +3717,49 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   .workspace-layout .application-card { padding: 15px; }
   .workspace-layout .application-actions .btn { flex: 1 1 100%; }
 }
+
+
+/* Essential cookie notice */
+.cookie-notice {
+  position: fixed;
+  z-index: 1000;
+  inset: auto 22px 22px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 760px;
+  margin-left: auto;
+  padding: 20px 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-low);
+  color: var(--charcoal);
+  box-shadow: 0 12px 36px rgba(20, 18, 15, .18);
+}
+.cookie-notice[hidden] { display: none !important; }
+.cookie-notice-copy { min-width: 0; }
+.cookie-notice-title {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.cookie-notice-copy p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.cookie-notice-accept { flex: 0 0 auto; min-width: 88px; }
+@media (max-width: 560px) {
+  .cookie-notice {
+    inset: auto 12px 12px;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 17px;
+  }
+  .cookie-notice-accept { width: 100%; }
+}
