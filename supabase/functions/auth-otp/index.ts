@@ -98,7 +98,7 @@ Deno.serve(async (request: Request) => {
             message: "Email or password is incorrect.",
             code: "invalid_credentials",
           },
-        }, 401);
+        });
       }
 
       // Never return or persist the temporary password-auth session.
