@@ -3998,6 +3998,12 @@ function updateOtpResendButton(email) {
     resendButton.disabled = remaining > 0 || authRequestInFlight;
     resendButton.textContent = remaining > 0 ? `Resend code in ${countdown}` : "Resend code";
   }
+  const forgotButton = document.querySelector("#authForgotPassword");
+  if (forgotButton) {
+    if (!forgotButton.dataset.idleLabel) forgotButton.dataset.idleLabel = forgotButton.textContent.trim() || "Forgot password?";
+    forgotButton.disabled = remaining > 0 || authRequestInFlight;
+    forgotButton.textContent = remaining > 0 ? `Try again in ${countdown}` : forgotButton.dataset.idleLabel;
+  }
   const reauthButton = document.querySelector("#requestReauthCode");
   if (reauthButton) {
     if (!reauthButton.dataset.idleLabel) reauthButton.dataset.idleLabel = reauthButton.textContent.trim() || "Send verification code";
@@ -4114,6 +4120,10 @@ function initializeAuthRoute() {
       setAuthNotice("If an account exists for that address, a password-reset code has been sent. Enter it to continue.", "success");
     } catch (error) {
       console.error("DBBLE password reset code request failed:", error);
+      if (error?.retryAfterSeconds || error?.cooldownSeconds) {
+        setOtpResendCooldown(email, error.retryAfterSeconds || error.cooldownSeconds);
+        startOtpResendCountdown(email);
+      }
       setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a password-reset code. Please try again."), "error");
     } finally {
       authRequestInFlight = false;
@@ -4168,6 +4178,7 @@ function initializeAuthRoute() {
       localStorage.setItem("dbble-auth-otp-version", data.user.id);
       currentUser = data.user;
       if (verifiedType === "recovery") {
+        await ensureProfileExists(data.user);
         passwordRecoveryPending = true;
         sessionStorage.setItem("dbble-password-recovery", "true");
         authMode = "recovery";
