@@ -3645,7 +3645,7 @@ function setAuthMode(mode) {
   if (magicLinkButton) magicLinkButton.hidden = true;
   const passwordFallback = document.querySelector("#authPasswordFallback");
   if (passwordFallback) passwordFallback.hidden = true;
-  if (socialOptions) socialOptions.hidden = true;
+  if (socialOptions) socialOptions.hidden = mode === "recovery" || Boolean(pendingAuthVerification);
 }
 function setAuthNotice(message, kind = "info") {
   const notice = document.querySelector("#authNotice");
@@ -3886,14 +3886,8 @@ async function signOutCurrentUser() {
   }
   toast("You have been signed out on this device.");
 }
-const SOCIAL_AUTH_PROVIDERS = new Set([
-  "google",
-  "apple",
-  "linkedin_oidc",
-  "azure",
-  "github",
-  "discord",
-]);
+const SOCIAL_AUTH_PROVIDERS = new Set(["google", "apple", "github"]);
+let oauthOtpHandoffInFlight = false;
 
 function readPendingOAuthContext() {
   const raw = sessionStorage.getItem("dbble-oauth-context");
@@ -3921,9 +3915,7 @@ function isSafePostAuthRoute(route) {
 }
 
 async function startSocialSignIn(provider, button) {
-  if (!SOCIAL_AUTH_PROVIDERS.has(provider) || !button) return;
-  setAuthNotice("Social sign-in is temporarily unavailable. DBBLE requires email OTP verification for every account.", "error");
-  return;
+  if (!SOCIAL_AUTH_PROVIDERS.has(provider) || !button || authRequestInFlight || pendingAuthVerification) return;
   const selectedRole = document.querySelector('#authSignupFields input[name="role"]:checked')?.value;
   const role = selectedRole === "Business" ? "Business" :
     currentProfile?.account_type === "Business" ? "Business" : "Talent";
@@ -4073,6 +4065,55 @@ async function requestAuthOtp(action, payload) {
   return data.authData;
 }
 
+async function completeOAuthOtpHandoff(user) {
+  if (oauthOtpHandoffInFlight) return;
+  oauthOtpHandoffInFlight = true;
+  const email = String(user?.email || "").trim().toLowerCase();
+  const context = readPendingOAuthContext();
+  if (!email) {
+    oauthOtpHandoffInFlight = false;
+    await supabase.auth.signOut({ scope: "local" });
+    sessionStorage.removeItem("dbble-oauth-context");
+    history.replaceState(null, "", "#auth");
+    render();
+    setAuthNotice("This provider did not share an email address. Choose another sign-in method.", "error");
+    return;
+  }
+  postAuthRoute = context?.route || postAuthRoute || "#talent";
+  try {
+    // Discard the provider session immediately. Only the subsequent email OTP
+    // session is accepted by DBBLE's mandatory-authentication gate.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+    if (signOutError) throw signOutError;
+    currentUser = null;
+    currentProfile = null;
+    currentBusiness = null;
+    await requestAuthOtp("oauth", { email });
+    savePendingAuthVerification({ email, type: "email", mode: "signin", provider: true });
+    authMode = "signin";
+    history.replaceState(null, "", "#auth");
+    render();
+    setAuthNotice("Provider verified. Enter the one-time code sent to your email to finish signing in.", "success");
+    document.querySelector("#authOtpCode")?.focus();
+  } catch (error) {
+    console.error("DBBLE provider email verification handoff failed:", error);
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    sessionStorage.removeItem("dbble-oauth-context");
+    currentUser = null;
+    currentProfile = null;
+    currentBusiness = null;
+    history.replaceState(null, "", "#auth");
+    render();
+    setAuthNotice(
+      friendlyAuthErrorMessage(error, "We couldn't send your DBBLE verification code. Please try email and password instead."),
+      "error",
+    );
+  } finally {
+    oauthOtpHandoffInFlight = false;
+    updateAuthNavigation();
+  }
+}
+
 function initializeAuthRoute() {
   const authForm = document.querySelector("#authForm");
   const signedInPanel = document.querySelector("#authSignedIn");
@@ -4095,7 +4136,7 @@ function initializeAuthRoute() {
   const socialOptions = document.querySelector("#authSocialOptions");
   if (pendingAuthVerification) authMode = pendingAuthVerification.mode;
   setAuthMode(passwordRecoveryPending ? "recovery" : pendingAuthVerification?.mode || authMode || "signup");
-  if (socialOptions) socialOptions.hidden = true;
+  if (socialOptions) socialOptions.hidden = Boolean(pendingAuthVerification) || passwordRecoveryPending;
   if (pendingAuthVerification) {
     emailInput.value = pendingAuthVerification.email;
     emailInput.readOnly = true;
@@ -4719,6 +4760,16 @@ async function initializeApplication() {
 
   supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
+    if (
+      session?.user &&
+      event !== "SIGNED_OUT" &&
+      event !== "PASSWORD_RECOVERY" &&
+      sessionStorage.getItem("dbble-oauth-context") &&
+      localStorage.getItem("dbble-auth-otp-version") !== session.user.id
+    ) {
+      queueMicrotask(() => { void completeOAuthOtpHandoff(session.user); });
+      return;
+    }
     if ((pendingAuthVerification || authRequestInFlight) && session?.user && event !== "SIGNED_OUT") {
       currentUser = null;
       currentProfile = null;
@@ -4777,7 +4828,9 @@ async function initializeApplication() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) console.error("Unable to restore DBBLE session:", sessionError);
   const restoredSessionUser = sessionData?.session?.user || null;
-  if (restoredSessionUser && localStorage.getItem("dbble-auth-otp-version") !== restoredSessionUser.id) {
+  if (restoredSessionUser && pendingOAuthContext && localStorage.getItem("dbble-auth-otp-version") !== restoredSessionUser.id) {
+    await completeOAuthOtpHandoff(restoredSessionUser);
+  } else if (restoredSessionUser && localStorage.getItem("dbble-auth-otp-version") !== restoredSessionUser.id) {
     // Sessions issued before mandatory OTP are not grandfathered into the new auth policy.
     const { error: legacySignOutError } = await supabase.auth.signOut({ scope: "local" });
     if (legacySignOutError) console.error("Unable to clear a pre-OTP session:", legacySignOutError);
