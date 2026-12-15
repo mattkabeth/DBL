@@ -1579,7 +1579,6 @@ button:not(:disabled):active,
   box-shadow: var(--shadow-lift);
 }
 .project-card,
-.cta-layout,
 .deliverable,
 .apply-card,
 .info-card,
@@ -1600,7 +1599,6 @@ button:not(:disabled):active,
     border-color 240ms ease;
 }
 .project-card:hover,
-.cta-layout:hover,
 .deliverable:hover,
 .apply-card:hover,
 .info-card:hover,
@@ -2399,8 +2397,19 @@ p { text-wrap: pretty; }
 .how-num { color: var(--walnut); font-family: "Spline Sans Mono", monospace; font-size: 11px; }
 .how-item h3 { margin: 15px 0 8px; font-size: 17px; letter-spacing: -.025em; }
 .how-item p { max-width: 340px; color: var(--text-muted); font-size: 13px; line-height: 1.65; }
-.section-cta { padding: 24px 0 76px; }
-.cta-layout { width: min(100% - 64px, var(--max)); padding: 36px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; gap: 36px; }
+.section-cta { padding: 24px 0 48px; }
+.cta-layout {
+  width: min(100% - 64px, var(--max));
+  padding: 36px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none !important;
+  transform: none !important;
+  gap: 36px;
+}
 .cta-copy { max-width: 560px; }
 .cta-copy h2 { max-width: 520px; font-size: 31px; }
 .cta-copy p { color: var(--text-muted); font-size: 13px; line-height: 1.65; }
