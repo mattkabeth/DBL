@@ -3483,3 +3483,109 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   }
 }
 
+
+
+/* Accessibility and form-control polish */
+.text-size-select-arrow {
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  font-size: 0;
+  transform: translateY(-70%) rotate(45deg);
+}
+.field {
+  min-height: calc(48px * var(--text-scale));
+  padding: calc(11px * var(--text-scale)) 14px;
+  line-height: 1.4;
+}
+.field:is(input, select) {
+  height: auto;
+}
+.field:is(textarea, .textarea) {
+  min-height: 112px;
+  padding: calc(12px * var(--text-scale)) 14px;
+  line-height: 1.55;
+}
+.field:is(select) {
+  appearance: none;
+  padding-right: 44px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 19px) 50%,
+    calc(100% - 14px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+#projectForm select.field {
+  appearance: none;
+  padding-right: 44px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 19px) 50%,
+    calc(100% - 14px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  color-scheme: light dark;
+}
+.modal:has(#projectForm) {
+  width: min(920px, 100%);
+  max-height: min(92vh, 980px);
+  padding: 32px 36px;
+  border-radius: 12px;
+  scrollbar-gutter: stable;
+}
+.modal:has(#projectForm) .modal-head {
+  top: -32px;
+  padding: 4px 0 20px;
+  margin-bottom: 16px;
+}
+.modal:has(#projectForm) .modal-head h2 {
+  margin: 12px 0 0;
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.7px;
+}
+#projectForm {
+  column-gap: 24px;
+  row-gap: 8px;
+}
+#projectForm > .form-group {
+  margin: 8px 0;
+}
+#projectForm .form-group label {
+  display: block;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+#projectForm .project-form-intro {
+  max-width: none;
+  margin: 0 0 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--sage);
+  border-radius: 8px;
+  background: var(--surface-low);
+  font-size: 14px;
+  line-height: 1.65;
+}
+#projectForm .textarea {
+  resize: vertical;
+}
+#projectForm > .card-top {
+  margin-top: 20px;
+  padding-top: 18px;
+}
+@media (max-width: 700px) {
+  .modal:has(#projectForm) {
+    padding: 22px 18px;
+  }
+  .modal:has(#projectForm) .modal-head {
+    top: -22px;
+  }
+}
