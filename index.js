@@ -3631,9 +3631,9 @@ function setAuthMode(mode) {
       ? "Set a new password for your DBBLE account."
       : "Enter your email and we'll send a one-time sign-in code.";
   if (submit) submit.textContent = mode === "signup" ? "Create account" : mode === "recovery" ? "Update password" : "Send sign-in code";
-  if (prompt) prompt.textContent = mode === "signup" ? "Already have an account?" : "New to DBBLE?";
+  if (prompt) prompt.textContent = mode === "signup" ? "Already have an account?" : "Don't have an account?";
   if (toggle) {
-    toggle.textContent = mode === "signup" ? "Sign in" : "Create an account";
+    toggle.textContent = mode === "signup" ? "Sign in instead" : "Sign up instead";
     toggle.disabled = Boolean(pendingAuthVerification);
   }
   if (modeSwitch) modeSwitch.hidden = mode === "recovery" || Boolean(pendingAuthVerification);
@@ -4666,10 +4666,29 @@ function initializeMouseAccent() {
   document.addEventListener("pointerleave", () => accent.classList.remove("is-visible"));
   document.addEventListener("pointerenter", () => accent.classList.add("is-visible"));
 }
+function initializeCookieNotice() {
+  const notice = document.querySelector("#cookieNotice");
+  const accept = document.querySelector("#cookieNoticeAccept");
+  if (!notice || !accept) return;
+
+  const hasDismissed = document.cookie
+    .split(";")
+    .some((entry) => entry.trim().startsWith("dbble_cookie_notice=accepted"));
+  if (hasDismissed) return;
+
+  notice.hidden = false;
+  accept.addEventListener("click", () => {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = "dbble_cookie_notice=accepted; Max-Age=31536000; Path=/; SameSite=Lax" + secure;
+    notice.hidden = true;
+  }, { once: true });
+}
+
 async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
+  initializeCookieNotice();
   initializeMouseAccent();
   const savedAppearance = localStorage.getItem("dbl-appearance");
   currentTheme = appearanceModes.has(savedAppearance)
