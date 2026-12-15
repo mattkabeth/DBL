@@ -3966,8 +3966,57 @@ function initializeAuthRoute() {
   const toggle = document.querySelector("#authModeToggle");
   const forgotPassword = document.querySelector("#authForgotPassword");
   const emailInput = document.querySelector("#accountEmail");
+  const magicLinkButton = document.querySelector("#authMagicLink");
+  const otpArea = document.querySelector("#authOtpArea");
+  const otpInput = document.querySelector("#authOtpCode");
+  const verifyOtpButton = document.querySelector("#authVerifyOtp");
   toggle.onclick = () => setAuthMode(authMode === "signup" ? "signin" : "signup");
   setAuthMode(passwordRecoveryPending ? "recovery" : "signup");
+
+  if (magicLinkButton) {
+    magicLinkButton.onclick = async () => {
+      const email = String(emailInput.value || "").trim().toLowerCase();
+      if (!emailInput.reportValidity()) return;
+      magicLinkButton.disabled = true;
+      try {
+        const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
+        });
+        if (error) throw error;
+        otpArea.hidden = false;
+        otpInput.focus();
+        setAuthNotice("If an account exists for that address, a sign-in code has been sent.", "success");
+      } catch (error) {
+        console.error("DBBLE sign-in code request failed:", error);
+        setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a sign-in code. Please try again."), "error");
+      } finally {
+        if (magicLinkButton.isConnected) magicLinkButton.disabled = false;
+      }
+    };
+  }
+  if (verifyOtpButton) {
+    verifyOtpButton.onclick = async () => {
+      const email = String(emailInput.value || "").trim().toLowerCase();
+      const token = String(otpInput.value || "").trim();
+      if (!emailInput.reportValidity() || !otpInput.reportValidity() || !token) return;
+      verifyOtpButton.disabled = true;
+      try {
+        const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+        if (error) throw error;
+        currentUser = data.user;
+        await ensureProfileExists(data.user);
+        navigateAfterAuthentication(data.user);
+        toast("Welcome back.");
+      } catch (error) {
+        console.error("DBBLE sign-in code verification failed:", error);
+        setAuthNotice(friendlyAuthErrorMessage(error, "That code couldn't be verified. Request a new one and try again."), "error");
+      } finally {
+        if (verifyOtpButton.isConnected) verifyOtpButton.disabled = false;
+      }
+    };
+  }
 
   if (forgotPassword) {
     forgotPassword.onclick = async () => {
