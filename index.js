@@ -4349,7 +4349,8 @@ function initializeMouseAccent() {
   const accent = document.createElement("div");
   accent.id = "mouse-accent";
   accent.setAttribute("aria-hidden", "true");
-  document.body.append(accent);
+  // Mount outside body: body zoom settings must not offset fixed viewport coordinates.
+  document.documentElement.append(accent);
   document.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
     accent.style.transform = "translate3d(" + event.clientX + "px, " + event.clientY + "px, 0) translate(-50%, -50%)";
