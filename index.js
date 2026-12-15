@@ -366,6 +366,7 @@ function populateProjectDetail(id) {
 function profileOnboardingRequired() {
   if (!currentUser) return false;
   if (!currentProfile || !currentProfile.onboarding_completed_at) return true;
+  if (!String(currentProfile.username || "").trim()) return true;
   return currentProfile.account_type === "Business" && !currentBusiness;
 }
 function routeFor(hash) {
@@ -3620,8 +3621,8 @@ function setAuthMode(mode) {
   if (signupFields) signupFields.hidden = mode !== "signup";
   if (nameInput) nameInput.required = mode === "signup";
   if (passwordInput) {
-    passwordInput.required = mode === "signup" || mode === "recovery";
-    passwordInput.autocomplete = mode === "signin" ? "off" : "new-password";
+    passwordInput.required = mode === "signup" || mode === "signin" || mode === "recovery";
+    passwordInput.autocomplete = mode === "signin" ? "current-password" : "new-password";
   }
   if (passwordLabel) passwordLabel.textContent = mode === "recovery" ? "New password" : "Password";
   if (title) title.textContent = mode === "signup" ? "Create your account" : mode === "recovery" ? "Choose a new password" : "Welcome back";
@@ -3629,8 +3630,8 @@ function setAuthMode(mode) {
     ? "Create your account. We'll email you a one-time code before activating access."
     : mode === "recovery"
       ? "Set a new password for your DBBLE account."
-      : "Enter your email and we'll send a one-time sign-in code.";
-  if (submit) submit.textContent = mode === "signup" ? "Create account" : mode === "recovery" ? "Update password" : "Send sign-in code";
+      : "Enter your email and account password. We'll send a one-time code after your password is verified.";
+  if (submit) submit.textContent = mode === "signup" ? "Create account" : mode === "recovery" ? "Update password" : "Verify password & send code";
   if (prompt) prompt.textContent = mode === "signup" ? "Already have an account?" : "Don't have an account?";
   if (toggle) {
     toggle.textContent = mode === "signup" ? "Sign in instead" : "Sign up instead";
@@ -3638,7 +3639,7 @@ function setAuthMode(mode) {
   }
   if (modeSwitch) modeSwitch.hidden = mode === "recovery" || Boolean(pendingAuthVerification);
   if (forgotPassword) forgotPassword.hidden = mode !== "signin" || Boolean(pendingAuthVerification);
-  if (passwordGroup) passwordGroup.hidden = mode === "signin";
+  if (passwordGroup) passwordGroup.hidden = false;
   if (otpArea && !pendingAuthVerification) otpArea.hidden = true;
   const magicLinkButton = document.querySelector("#authMagicLink");
   if (magicLinkButton) magicLinkButton.hidden = true;
@@ -4242,7 +4243,7 @@ function initializeAuthRoute() {
       }
       if (authMode === "signin") {
         sessionStorage.removeItem("dbble-oauth-context");
-        await requestAuthOtp("signin", { email });
+        await requestAuthOtp("signin", { email, password });
         savePendingAuthVerification({ email, type: "email", mode: "signin" });
         startOtpResendCountdown(email);
         emailInput.value = email;
@@ -4254,7 +4255,7 @@ function initializeAuthRoute() {
         otpInput.required = true;
         otpInput.value = "";
         otpInput.focus();
-        setAuthNotice("A verification code has been sent. You must verify it before DBBLE grants access.", "success");
+        setAuthNotice("Password verified. A one-time code has been sent to your email. Verify it to finish signing in.", "success");
         return;
       }
       if (authMode === "signup") {
@@ -4378,6 +4379,7 @@ function initializeOnboardingRoute() {
   if (talentFields) talentFields.hidden = isBusiness;
   if (businessFields) businessFields.hidden = !isBusiness;
   if (businessName) businessName.required = isBusiness;
+  if (username) username.required = true;
   if (title) title.textContent = isBusiness ? "Set up your business" : "Build your talent profile";
   if (description) {
     description.textContent = isBusiness
