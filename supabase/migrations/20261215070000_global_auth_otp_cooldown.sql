@@ -23,13 +23,8 @@ as $$
 declare
   v_last_sent_at timestamptz;
   v_now timestamptz := clock_timestamp();
-  v_role text := current_setting('request.jwt.claim.role', true);
   v_retry_after integer;
 begin
-  if v_role is distinct from 'service_role' then
-    raise exception 'Forbidden';
-  end if;
-
   if p_email_hash is null or p_email_hash !~ '^[a-f0-9]{64}$' then
     raise exception 'Invalid email hash';
   end if;
