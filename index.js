@@ -3595,6 +3595,8 @@ function setAuthMode(mode) {
   const toggle = document.querySelector("#authModeToggle");
   const modeSwitch = document.querySelector(".auth-signin");
   const forgotPassword = document.querySelector("#authForgotPassword");
+  const magicLinkButton = document.querySelector("#authMagicLink");
+  const otpArea = document.querySelector("#authOtpArea");
 
   if (signupFields) signupFields.hidden = mode !== "signup";
   if (nameInput) nameInput.required = mode === "signup";
@@ -3640,6 +3642,8 @@ function setAuthMode(mode) {
   }
   if (modeSwitch) modeSwitch.hidden = mode === "recovery";
   if (forgotPassword) forgotPassword.hidden = mode !== "signin";
+  if (magicLinkButton) magicLinkButton.hidden = mode !== "signin";
+  if (otpArea && mode !== "signin") otpArea.hidden = true;
   const socialOptions = document.querySelector("#authSocialOptions");
   if (socialOptions) socialOptions.hidden = mode === "recovery";
 }
