@@ -4178,8 +4178,8 @@ function initializeAuthRoute() {
     if (!pendingAuthVerification || authRequestInFlight) return;
     const email = pendingAuthVerification.email;
     const token = String(otpInput.value || "").trim();
-    if (!otpInput.reportValidity() || !/^[0-9]{6}$/.test(token)) {
-      setAuthNotice("Enter the six-digit code from your email.", "error");
+    if (!otpInput.reportValidity() || !/^[0-9]{6,8}$/.test(token)) {
+      setAuthNotice("Enter the 6–8 digit code from your email.", "error");
       otpInput.focus();
       return;
     }
@@ -4254,7 +4254,7 @@ function initializeAuthRoute() {
         otpInput.required = true;
         otpInput.value = "";
         otpInput.focus();
-        setAuthNotice("A six-digit sign-in code has been sent. You must verify it before DBBLE grants access.", "success");
+        setAuthNotice("A verification code has been sent. You must verify it before DBBLE grants access.", "success");
         return;
       }
       if (authMode === "signup") {
@@ -4289,7 +4289,7 @@ function initializeAuthRoute() {
         otpInput.required = true;
         otpInput.value = "";
         otpInput.focus();
-        setAuthNotice("Your account is pending verification. Enter the six-digit email code before accessing DBBLE.", "success");
+        setAuthNotice("Your account is pending verification. Enter the email verification code before accessing DBBLE.", "success");
       }
     } catch (error) {
       console.error("DBBLE authentication failed:", error);
