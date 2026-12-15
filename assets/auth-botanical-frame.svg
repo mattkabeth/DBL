@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" fill="none">
+  <defs>
+    <g id="olive-sprig" stroke="#82947D" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 150 C35 112 67 70 112 0"/>
+      <path d="M28 119 C-1 113 -15 91 -10 66 C17 71 32 89 28 119Z" fill="#A9B6A0" fill-opacity=".22"/>
+      <path d="M49 94 C31 65 39 40 63 24 C76 51 69 77 49 94Z" fill="#A9B6A0" fill-opacity=".18"/>
+      <path d="M72 61 C67 34 82 13 108 8 C109 34 95 54 72 61Z" fill="#A9B6A0" fill-opacity=".2"/>
+      <path d="M15 135 C-9 127 -24 139 -31 160 C-6 164 10 154 15 135Z" fill="#A9B6A0" fill-opacity=".18"/>
+    </g>
+    <g id="snake" stroke="#82947D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M65 300 C52 211 51 105 76 0 C103 99 98 203 65 300Z" fill="#A9B6A0" fill-opacity=".13"/>
+      <path d="M65 300 C72 204 79 100 76 0"/>
+      <path d="M91 300 C105 214 131 121 168 44 C169 151 139 243 91 300Z" fill="#A9B6A0" fill-opacity=".12"/>
+      <path d="M91 300 C124 210 150 121 168 44"/>
+      <path d="M39 300 C13 220 9 143 24 74 C55 154 59 235 39 300Z" fill="#A9B6A0" fill-opacity=".12"/>
+      <path d="M39 300 C34 214 28 135 24 74"/>
+      <path d="M65 300 C58 229 48 174 39 137"/>
+    </g>
+    <g id="fern" stroke="#82947D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 180 C35 128 63 73 84 0"/>
+      <path d="M16 153 C-5 151 -17 137 -19 117 C3 119 16 132 16 153Z" fill="#A9B6A0" fill-opacity=".18"/>
+      <path d="M30 129 C11 117 8 98 19 80 C37 96 41 112 30 129Z" fill="#A9B6A0" fill-opacity=".18"/>
+      <path d="M44 101 C26 85 29 65 45 51 C59 70 58 87 44 101Z" fill="#A9B6A0" fill-opacity=".18"/>
+      <path d="M58 70 C48 49 56 30 76 21 C82 44 75 60 58 70Z" fill="#A9B6A0" fill-opacity=".18"/>
+      <path d="M12 160 C31 157 44 166 48 184 C28 189 15 180 12 160Z" fill="#A9B6A0" fill-opacity=".18"/>
+    </g>
+    <g id="tiny-bloom" stroke="#9AA58F" stroke-width="1.6" stroke-linecap="round">
+      <path d="M0 0 C-8 -13 -5 -22 0 -25 C5 -22 8 -13 0 0Z" fill="#B7C0AE" fill-opacity=".2"/>
+      <path d="M0 0 C13 -8 22 -5 25 0 C22 5 13 8 0 0Z" fill="#B7C0AE" fill-opacity=".2"/>
+      <path d="M0 0 C8 13 5 22 0 25 C-5 22 -8 13 0 0Z" fill="#B7C0AE" fill-opacity=".2"/>
+      <path d="M0 0 C-13 8 -22 5 -25 0 C-22 -5 -13 -8 0 0Z" fill="#B7C0AE" fill-opacity=".2"/>
+      <circle r="3" fill="#9AA58F"/>
+    </g>
+  </defs>
+  <g opacity=".62">
+    <use href="#snake" transform="translate(12 590) rotate(-8) scale(.88)"/>
+    <use href="#fern" transform="translate(38 710) rotate(8) scale(1.08)"/>
+    <use href="#olive-sprig" transform="translate(140 890) rotate(-28) scale(1.08)"/>
+    <use href="#olive-sprig" transform="translate(1500 30) rotate(18) scale(1.12)"/>
+    <use href="#fern" transform="translate(1555 280) rotate(20) scale(1.1)"/>
+    <use href="#snake" transform="translate(1510 890) rotate(184) scale(.68)"/>
+    <use href="#olive-sprig" transform="translate(1360 870) rotate(205) scale(.72)"/>
+    <use href="#fern" transform="translate(800 0) rotate(180) scale(.42)"/>
+    <use href="#olive-sprig" transform="translate(650 900) rotate(210) scale(.48)"/>
+    <use href="#tiny-bloom" transform="translate(300 125) scale(.75)"/>
+    <use href="#tiny-bloom" transform="translate(1290 650) scale(.7)"/>
+    <use href="#tiny-bloom" transform="translate(250 790) scale(.58)"/>
+    <path d="M0 255 C55 245 78 215 102 176 M1498 580 C1534 546 1566 532 1600 526 M0 850 C48 828 74 804 95 772 M1600 120 C1554 140 1527 165 1506 197" stroke="#9AA88F" stroke-width="1.4" opacity=".5"/>
+  </g>
+</svg>
