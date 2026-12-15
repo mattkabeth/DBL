@@ -3761,7 +3761,86 @@ function showSignedInAuthPanel() {
         ? "Open business workspace"
         : "Open talent workspace";
   }
+  initializeAccountSecurityPanel();
 }
+function initializeAccountSecurityPanel() {
+  const requestButton = document.querySelector("#requestReauthCode");
+  const codeArea = document.querySelector("#reauthCodeArea");
+  const codeInput = document.querySelector("#reauthCode");
+  const notice = document.querySelector("#reauthNotice");
+  const emailForm = document.querySelector("#changeEmailForm");
+  const passwordForm = document.querySelector("#changePasswordForm");
+  if (!requestButton || requestButton.dataset.initialized === "true") return;
+  requestButton.dataset.initialized = "true";
+
+  const showNotice = (message, kind = "info") => {
+    if (!notice) return;
+    notice.textContent = message;
+    notice.dataset.state = kind;
+    notice.hidden = false;
+  };
+  const withBusyButton = async (button, action) => {
+    if (!button) return;
+    button.disabled = true;
+    try { await action(); }
+    finally { if (button.isConnected) button.disabled = false; }
+  };
+
+  requestButton.onclick = async () => withBusyButton(requestButton, async () => {
+    try {
+      const { error } = await supabase.auth.reauthenticate();
+      if (error) throw error;
+      codeArea.hidden = false;
+      codeInput.focus();
+      showNotice("A verification code has been sent to your current email address. It expires shortly.", "success");
+    } catch (error) {
+      console.error("DBBLE reauthentication request failed:", error);
+      showNotice(friendlyAuthErrorMessage(error, "We couldn't send a verification code. Please try again."), "error");
+    }
+  });
+
+  emailForm.onsubmit = async (event) => {
+    event.preventDefault();
+    if (!emailForm.reportValidity() || !codeInput.reportValidity()) return;
+    const email = String(document.querySelector("#newAccountEmail").value || "").trim().toLowerCase();
+    const nonce = String(codeInput.value || "").trim();
+    const button = emailForm.querySelector('button[type="submit"]');
+    await withBusyButton(button, async () => {
+      try {
+        const { data, error } = await supabase.auth.updateUser({ email, nonce });
+        if (error) throw error;
+        currentUser = data.user || currentUser;
+        codeInput.value = "";
+        showNotice("Check your inbox to confirm the new email address. Your current address remains active until verification completes.", "success");
+      } catch (error) {
+        console.error("DBBLE email change failed:", error);
+        showNotice(friendlyAuthErrorMessage(error, "We couldn't update your email address. Check the code and try again."), "error");
+      }
+    });
+  };
+
+  passwordForm.onsubmit = async (event) => {
+    event.preventDefault();
+    if (!passwordForm.reportValidity() || !codeInput.reportValidity()) return;
+    const password = String(document.querySelector("#newAccountPassword").value || "");
+    const nonce = String(codeInput.value || "").trim();
+    const button = passwordForm.querySelector('button[type="submit"]');
+    await withBusyButton(button, async () => {
+      try {
+        const { data, error } = await supabase.auth.updateUser({ password, nonce });
+        if (error) throw error;
+        currentUser = data.user || currentUser;
+        passwordForm.reset();
+        codeInput.value = "";
+        showNotice("Your password has been changed.", "success");
+      } catch (error) {
+        console.error("DBBLE password change failed:", error);
+        showNotice(friendlyAuthErrorMessage(error, "We couldn't update your password. Check the code and try again."), "error");
+      }
+    });
+  };
+}
+
 function navigateAfterAuthentication(user = currentUser) {
   const onboardingRequired = profileOnboardingRequired();
   const destination = onboardingRequired
