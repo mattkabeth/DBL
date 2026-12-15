@@ -3867,6 +3867,9 @@ async function signOutCurrentUser() {
   currentProfile = null;
   currentBusiness = null;
   localStorage.removeItem("dbble-auth-otp-version");
+  clearPendingAuthVerification();
+  if (otpResendInterval) clearInterval(otpResendInterval);
+  otpResendInterval = null;
   passwordRecoveryPending = false;
   sessionStorage.removeItem("dbble-password-recovery");
   sessionStorage.removeItem("dbble-oauth-context");
@@ -4143,12 +4146,26 @@ function initializeAuthRoute() {
       const { data, error } = await supabase.auth.verifyOtp({ email, token, type: pendingAuthVerification.type });
       if (error) throw error;
       if (!data.user || !data.session) throw new Error("Verification did not create an authenticated session.");
+      const verifiedType = pendingAuthVerification.type;
+      clearPendingAuthVerification();
       localStorage.setItem("dbble-auth-otp-version", data.user.id);
-      pendingAuthVerification = null;
       currentUser = data.user;
+      if (verifiedType === "recovery") {
+        passwordRecoveryPending = true;
+        sessionStorage.setItem("dbble-password-recovery", "true");
+        authMode = "recovery";
+        setAuthMode("recovery");
+        otpArea.hidden = true;
+        passwordGroup.hidden = false;
+        submit.hidden = false;
+        otpInput.required = false;
+        document.querySelector("#accountPassword")?.focus();
+        setAuthNotice("Your email is verified. Choose a new password to finish recovery.", "success");
+        return;
+      }
       await ensureProfileExists(data.user);
       navigateAfterAuthentication(data.user);
-      toast(authMode === "signup" ? "Your DBBLE account is verified and ready." : "Welcome back.");
+      toast(verifiedType === "signup" ? "Your DBBLE account is verified and ready." : "Welcome back.");
     } catch (error) {
       console.error("DBBLE OTP verification failed:", error);
       setAuthNotice(friendlyAuthErrorMessage(error, "That code is invalid or expired. Request a new code and try again."), "error");
@@ -4182,7 +4199,7 @@ function initializeAuthRoute() {
       if (authMode === "signin") {
         sessionStorage.removeItem("dbble-oauth-context");
         await requestAuthOtp("signin", { email });
-        pendingAuthVerification = { email, type: "email", mode: "signin" };
+        savePendingAuthVerification({ email, type: "email", mode: "signin" });
         startOtpResendCountdown(email);
         emailInput.value = email;
         emailInput.readOnly = true;
@@ -4217,7 +4234,7 @@ function initializeAuthRoute() {
           currentBusiness = null;
           throw new Error("Email confirmation must be enabled in Supabase before DBBLE can activate a new account.");
         }
-        pendingAuthVerification = { email, type: "signup", mode: "signup" };
+        savePendingAuthVerification({ email, type: "signup", mode: "signup" });
         startOtpResendCountdown(email);
         emailInput.value = email;
         emailInput.readOnly = true;
