@@ -3597,6 +3597,8 @@ function setAuthMode(mode) {
   const forgotPassword = document.querySelector("#authForgotPassword");
   const magicLinkButton = document.querySelector("#authMagicLink");
   const otpArea = document.querySelector("#authOtpArea");
+  const passwordGroup = document.querySelector("#authPasswordGroup");
+  const submitButton = document.querySelector("#authSubmitBtn");
 
   if (signupFields) signupFields.hidden = mode !== "signup";
   if (nameInput) nameInput.required = mode === "signup";
@@ -3644,6 +3646,8 @@ function setAuthMode(mode) {
   if (forgotPassword) forgotPassword.hidden = mode !== "signin";
   if (magicLinkButton) magicLinkButton.hidden = mode !== "signin";
   if (otpArea && mode !== "signin") otpArea.hidden = true;
+  if (passwordGroup) passwordGroup.hidden = false;
+  if (submitButton) submitButton.hidden = false;
   const socialOptions = document.querySelector("#authSocialOptions");
   if (socialOptions) socialOptions.hidden = mode === "recovery";
 }
@@ -3792,6 +3796,7 @@ function initializeAccountSecurityPanel() {
 
   requestButton.onclick = async () => withBusyButton(requestButton, async () => {
     try {
+      codeInput.value = "";
       const { error } = await supabase.auth.reauthenticate();
       if (error) throw error;
       codeArea.hidden = false;
@@ -3974,6 +3979,9 @@ function initializeAuthRoute() {
   const otpArea = document.querySelector("#authOtpArea");
   const otpInput = document.querySelector("#authOtpCode");
   const verifyOtpButton = document.querySelector("#authVerifyOtp");
+  const passwordFallback = document.querySelector("#authPasswordFallback");
+  const passwordGroup = document.querySelector("#authPasswordGroup");
+  const passwordSubmit = document.querySelector("#authSubmitBtn");
   toggle.onclick = () => setAuthMode(authMode === "signup" ? "signin" : "signup");
   setAuthMode(passwordRecoveryPending ? "recovery" : "signup");
 
@@ -3990,6 +3998,8 @@ function initializeAuthRoute() {
         });
         if (error) throw error;
         otpArea.hidden = false;
+        if (passwordGroup) passwordGroup.hidden = true;
+        if (passwordSubmit) passwordSubmit.hidden = true;
         otpInput.focus();
         setAuthNotice("If an account exists for that address, a sign-in code has been sent.", "success");
       } catch (error) {
@@ -3998,6 +4008,15 @@ function initializeAuthRoute() {
       } finally {
         if (magicLinkButton.isConnected) magicLinkButton.disabled = false;
       }
+    };
+  }
+  if (passwordFallback) {
+    passwordFallback.onclick = () => {
+      otpArea.hidden = true;
+      otpInput.value = "";
+      if (passwordGroup) passwordGroup.hidden = false;
+      if (passwordSubmit) passwordSubmit.hidden = false;
+      document.querySelector("#accountPassword")?.focus();
     };
   }
   if (verifyOtpButton) {
