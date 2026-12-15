@@ -1338,7 +1338,7 @@ function correctRadius (radius) {
 
 
   let lastPointerTime = 0;
-  canvas.addEventListener("pointermove", (event) => {
+  document.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
     if (typeof isBlocked === "function" && isBlocked(event.target)) {
       updatePointerUpData(pointers[0]);
@@ -1351,7 +1351,7 @@ function correctRadius (radius) {
     if (!pointer.down) updatePointerDownData(pointer, -1, x, y);
     else updatePointerMoveData(pointer, x, y);
     lastPointerTime = performance.now();
-  });
+  }, { passive: true });
   document.addEventListener("pointerleave", () => updatePointerUpData(pointers[0]));
   window.addEventListener("blur", () => updatePointerUpData(pointers[0]));
 
