@@ -502,7 +502,7 @@ const displayShaderSource = `
 
         float a = max(c.r, max(c.g, c.b));
         // Keep the simulation as a barely visible background wash.
-        gl_FragColor = vec4(c * 0.035, a * 0.035);
+        gl_FragColor = vec4(c * 0.07, a * 0.07);
     }
 `;
 
