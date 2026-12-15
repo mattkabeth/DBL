@@ -3815,7 +3815,7 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
   text-align: center;
 }
 
-/* Subtler, inset botanical frame with a soft fade below the navigation. */
+/* Full-bleed botanical frame; its open center is designed to absorb viewport stretching. */
 #app:has(main.auth-layout:not(.onboarding-layout)) {
   position: relative;
   isolation: isolate;
@@ -3836,8 +3836,8 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
     url("./assets/auth-botanical-frame.svg");
   background-repeat: no-repeat, no-repeat;
   background-position: center, center;
-  background-size: 100% 100%, 94% 94%;
-  opacity: .58;
+  background-size: 100% 100%, 100% 100%;
+  opacity: .44;
 }
 #app:has(main.auth-layout:not(.onboarding-layout)) > .shell {
   position: relative;
@@ -3845,7 +3845,7 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
 }
 @media (max-width: 760px) {
   #app:has(main.auth-layout:not(.onboarding-layout))::before {
-    background-size: 100% 100%, 97% 97%;
-    opacity: .48;
+    background-size: 100% 100%, 100% 100%;
+    opacity: .38;
   }
 }
