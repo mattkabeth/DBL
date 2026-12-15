@@ -4085,6 +4085,7 @@ function initializeAuthRoute() {
       console.error("DBBLE verification code resend failed:", error);
       if (error?.retryAfterSeconds || error?.cooldownSeconds) {
         setOtpResendCooldown(pendingAuthVerification.email, error.retryAfterSeconds || error.cooldownSeconds);
+        startOtpResendCountdown(pendingAuthVerification.email);
       }
       setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't resend the code. Please wait before trying again."), "error");
     } finally {
