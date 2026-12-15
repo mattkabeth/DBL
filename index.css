@@ -3333,5 +3333,5 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
   background: var(--surface-low);
 }
 
-.hero > :not(#pointer-fluid) { position: relative; z-index: 2; }
-.hero #pointer-fluid { z-index: 1; }
+.hero > :not(#pointer-fluid) { position: relative; z-index: 0; }
+.hero #pointer-fluid { z-index: -1; }
