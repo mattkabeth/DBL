@@ -41,7 +41,6 @@ let authStateReady = false;
 
 let app;
 let activeRoute = null;
-let pointerFluidCanvas = null;
 const appearanceModes = new Set(["light", "contrast", "dark"]);
 let currentTheme = "light";
 const textSizeLevels = new Set(["medium", "large", "extra-large"]);
@@ -575,7 +574,6 @@ function render(scrollTarget = null) {
     .replaceWith(cloneTemplate(templateForRoute(route)));
   activeRoute = route;
   app.replaceChildren(shell);
-  initializePointerFluid();
   void shellElement.offsetWidth;
   shellElement.classList.add("page-enter");
   updateActiveNavigation(hash, route);
@@ -4346,41 +4344,28 @@ function handleDocumentChange(event) {
   localStorage.setItem("dbl-text-size", currentTextSize);
   applyTextSize();
 }
-function initializePointerFluid() {
-  pointerFluidCanvas ||= document.querySelector("#pointer-fluid");
-  const canvas = pointerFluidCanvas;
-  const hero = document.querySelector(".hero");
-  if (!canvas || !hero) return;
-  hero.prepend(canvas);
-  if (canvas.dataset.initialized === "true") return;
-  if (
-    !window.matchMedia("(hover: hover) and (pointer: fine)").matches ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) return;
-  canvas.dataset.initialized = "true";
-
-  const blockedSurfaces = [
-    ".project-card", ".cta-layout", ".deliverable", ".apply-card", ".hero-image",
-    ".info-card", ".panel", ".milestone", ".auth-card", ".empty",
-    ".filter-group", ".account-choice label", "button", "a",
-    "input", "select", "textarea", "[role='dialog']",
-  ].join(",");
-
-  import("./src/fluid-background.js")
-    .then(({ initializeFluidBackground }) => {
-      initializeFluidBackground(canvas, (target) => {
-        const element = target instanceof Element ? target : null;
-        return Boolean(element?.closest(blockedSurfaces));
-      });
-    })
-    .catch((error) => {
-      console.error("DBBLE fluid background could not initialize.", error);
+function initializeMouseAccent() {
+  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  let frame = 0;
+  let latestX = -500;
+  let latestY = -500;
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    latestX = event.clientX;
+    latestY = event.clientY;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      document.documentElement.style.setProperty("--mouse-x", latestX + "px");
+      document.documentElement.style.setProperty("--mouse-y", latestY + "px");
+      frame = 0;
     });
+  }, { passive: true });
 }
 async function initializeApplication() {
   if (initializationStarted) return;
   initializationStarted = true;
   app = document.querySelector("#app");
+  initializeMouseAccent();
   const savedAppearance = localStorage.getItem("dbl-appearance");
   currentTheme = appearanceModes.has(savedAppearance)
     ? savedAppearance
