@@ -3342,12 +3342,12 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
-    width: 26px !important;
-    height: 26px !important;
-    min-width: 26px !important;
-    min-height: 26px !important;
-    max-width: 26px !important;
-    max-height: 26px !important;
+    width: 66px !important;
+    height: 66px !important;
+    min-width: 66px !important;
+    min-height: 66px !important;
+    max-width: 66px !important;
+    max-height: 66px !important;
     border-radius: 50% !important;
     pointer-events: none !important;
     z-index: 9999 !important;
