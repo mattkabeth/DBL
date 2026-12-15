@@ -3845,11 +3845,15 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
   position: relative;
   z-index: 1;
 }
-/* The footer is the hard visual cutoff for the fixed botanical layer. */
+/* Crisp boundaries separate the navigation and footer from the botanical backdrop. */
+#app:has(main.auth-layout:not(.onboarding-layout)) .header {
+  border-bottom: 1px solid var(--border-strong);
+}
 #app:has(main.auth-layout:not(.onboarding-layout)) .footer {
   position: relative;
   z-index: 2;
   background: var(--ivory);
+  border-top: 1px solid var(--border-strong);
 }
 @media (max-width: 760px) {
   #app:has(main.auth-layout:not(.onboarding-layout))::before {
