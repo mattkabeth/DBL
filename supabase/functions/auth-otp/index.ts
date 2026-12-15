@@ -44,6 +44,7 @@ Deno.serve(async (request: Request) => {
   const allowedActions = new Set([
     "signup",
     "signin",
+    "oauth",
     "resend-signup",
     "resend-signin",
     "recover",
@@ -176,6 +177,7 @@ Deno.serve(async (request: Request) => {
       };
       break;
     case "signin":
+    case "oauth":
     case "resend-signin":
       endpoint = "/auth/v1/otp";
       authPayload = { email, create_user: false };
