@@ -1363,6 +1363,13 @@ function correctRadius (radius) {
       return;
     }
     const rect = canvas.getBoundingClientRect();
+    if (
+      event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom
+    ) {
+      updatePointerUpData(pointers[0]);
+      return;
+    }
     const x = scaleByPixelRatio(event.clientX - rect.left);
     const y = scaleByPixelRatio(event.clientY - rect.top);
     const pointer = pointers[0];
