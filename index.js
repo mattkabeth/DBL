@@ -4488,12 +4488,12 @@ function initializePointerFluid() {
           velocityY:
             directionY * (8 + Math.random() * 10) +
             perpendicularY * (Math.random() - 0.5) * 10,
-          radius: 30 + Math.random() * 18,
-          life: 900 + Math.random() * 300,
+          radius: 18 + Math.random() * 12,
+          life: 650 + Math.random() * 250,
           age: 0,
           phase: direction + strandOffset * 0.8 + (Math.random() - 0.5) * 0.15,
           spin: strandOffset * 3 + (Math.random() - 0.5) * 0.75,
-          opacity: 0.15 + Math.random() * 0.045,
+          opacity: 0.025 + Math.random() * 0.015,
           color,
         });
       }
