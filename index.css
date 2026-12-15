@@ -3334,22 +3334,33 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
 }
 
 
-/* Subtle mouse-follow accent: shadow in light mode, soft glow in dark mode. */
+/* A small cursor-anchored accent, not a viewport overlay. */
+#mouse-accent { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  body::after {
-    content: "";
+  #mouse-accent {
+    display: block;
     position: fixed;
-    inset: 0;
-    z-index: 3;
+    top: 0;
+    left: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
     pointer-events: none;
-    background: radial-gradient(220px circle at var(--mouse-x, -500px) var(--mouse-y, -500px), rgba(30, 36, 30, 0.075), transparent 72%);
-    transition: opacity 180ms ease;
+    z-index: 9999;
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0);
+    background: rgba(34, 42, 34, 0.045);
+    box-shadow: 0 1px 7px rgba(25, 32, 25, 0.16);
+    transition: opacity 100ms ease;
+    will-change: transform;
   }
-  html[data-theme="dark"] body::after,
-  html[data-theme="contrast"] body::after {
-    background: radial-gradient(240px circle at var(--mouse-x, -500px) var(--mouse-y, -500px), rgba(180, 205, 174, 0.09), transparent 72%);
+  #mouse-accent.is-visible { opacity: 1; }
+  html[data-theme="dark"] #mouse-accent,
+  html[data-theme="contrast"] #mouse-accent {
+    background: rgba(190, 211, 183, 0.075);
+    box-shadow: 0 0 9px 2px rgba(174, 205, 165, 0.18);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body::after { display: none !important; }
+  #mouse-accent { display: none !important; }
 }
