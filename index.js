@@ -4533,7 +4533,7 @@ async function initializeApplication() {
 
   supabase.auth.onAuthStateChange((event, session) => {
     const wasSignedIn = Boolean(currentUser);
-    if (pendingAuthVerification && session?.user && event !== "SIGNED_OUT") {
+    if ((pendingAuthVerification || authRequestInFlight) && session?.user && event !== "SIGNED_OUT") {
       currentUser = null;
       currentProfile = null;
       currentBusiness = null;
