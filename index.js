@@ -4351,149 +4351,194 @@ function initializePointerFluid() {
   if (
     !window.matchMedia("(hover: hover) and (pointer: fine)").matches ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    return;
-  }
+  ) return;
 
   const context = canvas.getContext("2d", { alpha: true });
-  if (!context) {
-    console.error("Could not initialize the pointer fluid canvas.");
-    return;
-  }
+  if (!context) return;
 
   const cardSurfaceSelector = [
-    ".project-card",
-    ".cta-layout",
-    ".deliverable",
-    ".apply-card",
-    ".info-card",
-    ".panel",
-    ".milestone",
-    ".auth-card",
-    ".empty",
-    ".filter-group",
-    ".account-choice label",
+    ".project-card", ".cta-layout", ".deliverable", ".apply-card",
+    ".info-card", ".panel", ".milestone", ".auth-card", ".empty",
+    ".filter-group", ".account-choice label",
   ].join(",");
-  const trail = [];
+  const fluid = [];
+  const maxParticles = 260;
+  const particleColor = "164, 175, 165";
   let pixelRatio = 1;
   let frameId = 0;
   let lastFrameTime = 0;
+  let pointer = null;
+  let previousPointer = null;
+  let emissionRemainder = 0;
 
   const resizeCanvas = () => {
     const bounds = canvas.getBoundingClientRect();
-    const nextPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-    const width = Math.max(1, Math.round(bounds.width * nextPixelRatio));
-    const height = Math.max(1, Math.round(bounds.height * nextPixelRatio));
-    if (
-      canvas.width === width &&
-      canvas.height === height &&
-      pixelRatio === nextPixelRatio
-    ) return;
-
+    const nextRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    const width = Math.max(1, Math.round(bounds.width * nextRatio));
+    const height = Math.max(1, Math.round(bounds.height * nextRatio));
+    if (canvas.width === width && canvas.height === height && pixelRatio === nextRatio) return;
     canvas.width = width;
     canvas.height = height;
-    pixelRatio = nextPixelRatio;
+    pixelRatio = nextRatio;
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    trail.length = 0;
+    fluid.length = 0;
   };
 
-  const drawFluidTrail = (time) => {
+  const emitFluid = (from, to, speed) => {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 0.5) return;
+    const count = Math.min(12, Math.floor(distance / 5));
+    const directionX = dx / distance;
+    const directionY = dy / distance;
+    const normalX = -directionY;
+    const normalY = directionX;
+
+    for (let index = 0; index < count; index += 1) {
+      const t = (index + 1) / count;
+      const spread = (Math.random() - 0.5) * 5;
+      const velocity = Math.min(speed, 900) * 0.035;
+      fluid.push({
+        x: from.x + dx * t + normalX * spread,
+        y: from.y + dy * t + normalY * spread,
+        vx: directionX * velocity * 0.18 + normalX * (Math.random() - 0.5) * 9,
+        vy: directionY * velocity * 0.18 + normalY * (Math.random() - 0.5) * 9,
+        radius: 1.2 + Math.random() * 1.5,
+        life: 850 + Math.random() * 450,
+        age: 0,
+        opacity: 0.018 + Math.random() * 0.012,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+    if (fluid.length > maxParticles) fluid.splice(0, fluid.length - maxParticles);
+  };
+
+  const disturbFluid = (point, velocityX, velocityY) => {
+    const speed = Math.hypot(velocityX, velocityY);
+    if (speed < 1) return;
+    const radius = 30 + Math.min(speed * 0.025, 22);
+    const impulse = Math.min(speed * 0.012, 15);
+
+    for (const particle of fluid) {
+      const dx = particle.x - point.x;
+      const dy = particle.y - point.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance <= 0.001 || distance > radius) continue;
+      const falloff = (1 - distance / radius) ** 2;
+      const nx = dx / distance;
+      const ny = dy / distance;
+      const tangentX = -ny;
+      const tangentY = nx;
+      const swirl = impulse * 0.22 * falloff;
+      particle.vx += (nx * impulse + tangentX * swirl) * falloff;
+      particle.vy += (ny * impulse + tangentY * swirl) * falloff;
+    }
+  };
+
+  const draw = (time) => {
     frameId = 0;
-    const delta = lastFrameTime ? Math.min(time - lastFrameTime, 32) : 16;
+    const deltaMs = lastFrameTime ? Math.min(time - lastFrameTime, 32) : 16;
+    const dt = deltaMs / 1000;
     lastFrameTime = time;
-    const now = time;
     const width = canvas.width / pixelRatio;
     const height = canvas.height / pixelRatio;
     context.clearRect(0, 0, width, height);
 
-    while (trail.length && now - trail[0].time > 560) trail.shift();
-
-    if (trail.length > 1) {
-      const points = trail.map((point) => ({
-        x: point.x,
-        y: point.y,
-        age: Math.max(0, now - point.time),
-      }));
-      const first = points[0];
-      const last = points[points.length - 1];
-      const path = new Path2D();
-      path.moveTo(first.x, first.y);
-      for (let index = 1; index < points.length - 1; index += 1) {
-        const current = points[index];
-        const next = points[index + 1];
-        path.quadraticCurveTo(
-          current.x,
-          current.y,
-          (current.x + next.x) / 2,
-          (current.y + next.y) / 2,
-        );
+    for (let index = fluid.length - 1; index >= 0; index -= 1) {
+      const particle = fluid[index];
+      particle.age += deltaMs;
+      if (particle.age >= particle.life) {
+        fluid.splice(index, 1);
+        continue;
       }
-      path.lineTo(last.x, last.y);
 
-      const fade = Math.max(0, 1 - last.age / 560);
+      // Viscous drag, weak curl and diffusion make the wake stretch and break apart.
+      const curl = Math.sin(particle.x * 0.012 + time * 0.00045) *
+        Math.cos(particle.y * 0.014 - time * 0.00035);
+      particle.vx += curl * 2.8 * dt + (Math.random() - 0.5) * 1.8 * dt;
+      particle.vy += curl * -2.2 * dt + (Math.random() - 0.5) * 1.8 * dt;
+      const drag = Math.pow(0.965, dt * 60);
+      particle.vx *= drag;
+      particle.vy *= drag;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+
+      const ageProgress = particle.age / particle.life;
+      const fadeIn = Math.min(1, particle.age / 90);
+      const fadeOut = (1 - ageProgress) ** 1.7;
+      const alpha = particle.opacity * fadeIn * fadeOut;
+      if (alpha < 0.0002) continue;
+
+      context.strokeStyle = `rgba(${particleColor}, ${alpha})`;
+      context.lineWidth = Math.max(0.45, particle.radius * (1 - ageProgress * 0.55));
       context.lineCap = "round";
-      context.lineJoin = "round";
-      context.globalCompositeOperation = "source-over";
-      context.strokeStyle = "#a4afa5";
-      context.globalAlpha = 0.018 * fade;
-      context.lineWidth = 13;
-      context.stroke(path);
-      context.globalAlpha = 0.026 * fade;
-      context.lineWidth = 4;
-      context.stroke(path);
-      context.globalAlpha = 0.018 * fade;
-      context.lineWidth = 1;
-      context.stroke(path);
-      context.globalAlpha = 1;
+      context.beginPath();
+      context.moveTo(particle.x, particle.y);
+      context.lineTo(
+        particle.x - particle.vx * 0.012,
+        particle.y - particle.vy * 0.012,
+      );
+      context.stroke();
     }
 
-    if (trail.length > 1) {
-      frameId = window.requestAnimationFrame(drawFluidTrail);
+    if (fluid.length) {
+      frameId = window.requestAnimationFrame(draw);
     } else {
       lastFrameTime = 0;
     }
   };
 
   const startDrawing = () => {
-    if (!frameId) frameId = window.requestAnimationFrame(drawFluidTrail);
+    if (!frameId) frameId = window.requestAnimationFrame(draw);
   };
 
   resetPointerFluidLayer = () => {
-    trail.length = 0;
+    fluid.length = 0;
+    pointer = null;
+    previousPointer = null;
     context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
   };
 
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
-  document.addEventListener(
-    "pointermove",
-    (event) => {
-      if (event.pointerType === "touch") return;
-      const target = event.target instanceof Element ? event.target : null;
-      const surface = target?.closest(cardSurfaceSelector);
-      if (surface && app.contains(surface)) {
-        trail.length = 0;
-        context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
-        return;
-      }
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    const target = event.target instanceof Element ? event.target : null;
+    const surface = target?.closest(cardSurfaceSelector);
+    if (surface && app.contains(surface)) {
+      pointer = null;
+      previousPointer = null;
+      return;
+    }
 
-      const bounds = canvas.getBoundingClientRect();
-      trail.push({
-        x: ((event.clientX - bounds.left) / bounds.width) * (canvas.width / pixelRatio),
-        y: ((event.clientY - bounds.top) / bounds.height) * (canvas.height / pixelRatio),
-        time: performance.now(),
-      });
-      if (trail.length > 48) trail.shift();
-      startDrawing();
-    },
-    { passive: true },
-  );
+    const bounds = canvas.getBoundingClientRect();
+    const point = {
+      x: ((event.clientX - bounds.left) / bounds.width) * (canvas.width / pixelRatio),
+      y: ((event.clientY - bounds.top) / bounds.height) * (canvas.height / pixelRatio),
+      time: performance.now(),
+    };
+    if (previousPointer) {
+      const elapsed = Math.max(1, point.time - previousPointer.time);
+      const dx = point.x - previousPointer.x;
+      const dy = point.y - previousPointer.y;
+      const speedX = dx / (elapsed / 1000);
+      const speedY = dy / (elapsed / 1000);
+      emitFluid(previousPointer, point, Math.hypot(speedX, speedY));
+      disturbFluid(point, speedX, speedY);
+    }
+    pointer = point;
+    previousPointer = point;
+    startDrawing();
+  }, { passive: true });
+
   document.addEventListener("pointerleave", () => {
-    if (trail.length) trail[trail.length - 1].time = performance.now() - 560;
+    pointer = null;
+    previousPointer = null;
   });
   window.addEventListener("blur", () => {
-    trail.length = 0;
-    context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
+    pointer = null;
+    previousPointer = null;
   });
 }
 async function initializeApplication() {
