@@ -3353,16 +3353,16 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
     z-index: 9999 !important;
     opacity: 0;
     transform: translate3d(-50%, -50%, 0);
-    background: radial-gradient(circle, rgba(34, 42, 34, 0.30) 0%, rgba(34, 42, 34, 0.18) 42%, rgba(34, 42, 34, 0) 100%);
-    filter: drop-shadow(0 0 2px rgba(25, 32, 25, 0.06));
+    background: radial-gradient(circle, rgba(34, 42, 34, 0.30) 0%, rgba(34, 42, 34, 0) 100%);
+    filter: none;
     transition: opacity 100ms ease;
     will-change: transform;
   }
   #mouse-accent.is-visible { opacity: 1; }
   html[data-theme="dark"] #mouse-accent,
   html[data-theme="contrast"] #mouse-accent {
-    background: radial-gradient(circle, rgba(190, 211, 183, 0.30) 0%, rgba(190, 211, 183, 0.18) 42%, rgba(190, 211, 183, 0) 100%);
-    filter: drop-shadow(0 0 3px rgba(174, 205, 165, 0.10));
+    background: radial-gradient(circle, rgba(190, 211, 183, 0.30) 0%, rgba(190, 211, 183, 0) 100%);
+    filter: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
