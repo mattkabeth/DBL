@@ -3815,7 +3815,7 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
   text-align: center;
 }
 
-/* Full-bleed botanical frame; slight vertical overscan carries the foliage to the viewport edge. */
+/* Full-bleed botanical frame; vertical overscan removes the SVG's visible lower inset. */
 #app:has(main.auth-layout:not(.onboarding-layout)) {
   position: relative;
   isolation: isolate;
@@ -3836,17 +3836,23 @@ main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescript
     ),
     url("./assets/auth-botanical-frame.svg");
   background-repeat: no-repeat, no-repeat;
-  background-position: center, center;
-  background-size: 100% 100%, 100% 102vh;
+  background-position: center, center top;
+  background-size: 100% 100%, 100% 110vh;
   opacity: .44;
 }
 #app:has(main.auth-layout:not(.onboarding-layout)) > .shell {
   position: relative;
   z-index: 1;
 }
+/* The footer is the hard visual cutoff for the fixed botanical layer. */
+#app:has(main.auth-layout:not(.onboarding-layout)) .footer {
+  position: relative;
+  z-index: 2;
+  background: var(--ivory);
+}
 @media (max-width: 760px) {
   #app:has(main.auth-layout:not(.onboarding-layout))::before {
-    background-size: 100% 100%, 100% 102vh;
+    background-size: 100% 100%, 100% 110vh;
     opacity: .38;
   }
 }
