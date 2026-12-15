@@ -68,12 +68,12 @@ body {
   #pointer-fluid {
     display: block;
     position: absolute;
-    z-index: 1;
+    z-index: 0;
     right: 0;
     bottom: 0;
     left: 0;
     width: 100%;
-    height: min(360px, 38vh);
+    height: 180px;
     pointer-events: none;
   }
 }
@@ -346,6 +346,8 @@ a {
   display: none;
 }
 .hero {
+  position: relative;
+  isolation: isolate;
   padding: 96px 48px 112px;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3315,4 +3317,9 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
 /* Homepage opportunity cards: give each card a clear, quiet edge. */
 .section-linen .project-card {
   border: 1px solid var(--border-strong);
+}
+.section-linen .project-grid > .empty {
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-low);
 }
