@@ -3646,6 +3646,10 @@ function setAuthMode(mode) {
   if (forgotPassword) forgotPassword.hidden = mode !== "signin";
   if (magicLinkButton) magicLinkButton.hidden = mode !== "signin";
   if (otpArea && mode !== "signin") otpArea.hidden = true;
+  if (otpArea && mode !== "signin") {
+    const otpInput = document.querySelector("#authOtpCode");
+    if (otpInput) otpInput.value = "";
+  }
   if (passwordGroup) passwordGroup.hidden = false;
   if (submitButton) submitButton.hidden = false;
   const socialOptions = document.querySelector("#authSocialOptions");
