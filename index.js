@@ -3960,7 +3960,31 @@ function initializeAuthRoute() {
             },
           },
         });
-        if (error) throw error;
+        if (error) {
+          const authCode = String(error.code || error.error_code || "").toLowerCase();
+          const authMessage = String(error.message || "").toLowerCase();
+          if (authCode === "user_already_exists" || authMessage.includes("already registered")) {
+            setAuthMode("signin");
+            setAuthNotice(
+              "An account may already be associated with this email. Sign in instead, or use Forgot password if you need to reset your password.",
+              "info",
+            );
+            return;
+          }
+          throw error;
+        }
+
+        // Supabase intentionally returns an obfuscated user with no identities
+        // for duplicate emails when email-enumeration protection is enabled.
+        // No confirmation email is sent in this case; guide the person to sign in.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setAuthMode("signin");
+          setAuthNotice(
+            "An account may already be associated with this email. Sign in instead, or use Forgot password if you need to reset your password.",
+            "info",
+          );
+          return;
+        }
 
         if (data.session && data.user) {
           currentUser = data.user;
