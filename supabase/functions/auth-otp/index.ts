@@ -46,6 +46,9 @@ Deno.serve(async (request: Request) => {
     "signin",
     "resend-signup",
     "resend-signin",
+    "recover",
+    "resend-recovery",
+    "reauth",
   ]);
 
   if (!allowedActions.has(action)) {
