@@ -160,7 +160,7 @@ Deno.serve(async (request: Request) => {
   if (!slot?.allowed) {
     return json({
       rateLimited: true,
-      retryAfterSeconds: Math.max(1, Number(slot?.retry_after_seconds) || 120),
+      retryAfterSeconds: Math.max(1, Number(slot?.retry_after_seconds) || 60),
       message: "A code was recently sent to this email address. Please wait before requesting another.",
     });
   }
@@ -217,11 +217,11 @@ Deno.serve(async (request: Request) => {
           message: authData.msg || authData.message || authData.error_description || "We couldn't send your verification code.",
           code: authData.code || authData.error_code || "",
         },
-        cooldownSeconds: 120,
+        cooldownSeconds: 60,
       });
     }
 
-    return json({ authData, cooldownSeconds: 120 });
+    return json({ authData, cooldownSeconds: 60 });
   } catch (error) {
     console.error("Supabase Auth OTP request failed:", error);
     return json({ message: "We couldn't contact the verification service. Please try again." }, 503);
