@@ -3989,7 +3989,14 @@ function setOtpResendCooldown(email, seconds = 120) {
 }
 
 function updateOtpResendButton(email) {
-  const remaining = getOtpCooldownRemaining(email);
+  const activeEmail = String(
+    pendingAuthVerification?.email ||
+    document.querySelector("#accountEmail")?.value ||
+    currentUser?.email ||
+    email ||
+    "",
+  ).trim().toLowerCase();
+  const remaining = getOtpCooldownRemaining(activeEmail);
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;
   const countdown = `${minutes}:${String(seconds).padStart(2, "0")}`;
@@ -3997,6 +4004,12 @@ function updateOtpResendButton(email) {
   if (resendButton) {
     resendButton.disabled = remaining > 0 || authRequestInFlight;
     resendButton.textContent = remaining > 0 ? `Resend code in ${countdown}` : "Resend code";
+  }
+  const authSubmit = document.querySelector("#authSubmitBtn");
+  if (authSubmit && !pendingAuthVerification && authMode !== "recovery") {
+    const idleLabel = authMode === "signup" ? "Create account" : "Send sign-in code";
+    authSubmit.disabled = remaining > 0 || authRequestInFlight;
+    authSubmit.textContent = remaining > 0 ? `Try again in ${countdown}` : idleLabel;
   }
   const forgotButton = document.querySelector("#authForgotPassword");
   if (forgotButton) {
@@ -4022,8 +4035,11 @@ function startOtpResendCountdown(email) {
   updateOtpResendButton(email);
   if (getOtpCooldownRemaining(email) <= 0) return;
   otpResendInterval = window.setInterval(() => {
-    updateOtpResendButton(email);
-    if (getOtpCooldownRemaining(email) <= 0) {
+    const activeEmail = pendingAuthVerification?.email ||
+      document.querySelector("#accountEmail")?.value ||
+      currentUser?.email || email;
+    updateOtpResendButton(activeEmail);
+    if (getOtpCooldownRemaining(activeEmail) <= 0) {
       clearInterval(otpResendInterval);
       otpResendInterval = null;
     }
@@ -4127,7 +4143,7 @@ function initializeAuthRoute() {
       setAuthNotice(friendlyAuthErrorMessage(error, "We couldn't send a password-reset code. Please try again."), "error");
     } finally {
       authRequestInFlight = false;
-      if (forgotPassword.isConnected) forgotPassword.disabled = false;
+      if (forgotPassword.isConnected) updateOtpResendButton(email);
     }
   };
   if (resendOtpButton) resendOtpButton.onclick = async () => {
@@ -4277,6 +4293,10 @@ function initializeAuthRoute() {
       }
     } catch (error) {
       console.error("DBBLE authentication failed:", error);
+      if (error?.retryAfterSeconds || error?.cooldownSeconds) {
+        setOtpResendCooldown(email, error.retryAfterSeconds || error.cooldownSeconds);
+        startOtpResendCountdown(email);
+      }
       setAuthNotice(friendlyAuthErrorMessage(error), "error");
     } finally {
       authRequestInFlight = false;
