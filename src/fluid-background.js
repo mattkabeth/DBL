@@ -28,8 +28,8 @@ export function initializeFluidBackground(canvas, isBlocked) {
 resizeCanvas();
 
 let config = {
-    SIM_RESOLUTION: 64,
-    DYE_RESOLUTION: 256,
+    SIM_RESOLUTION: 96,
+    DYE_RESOLUTION: 512,
     CAPTURE_RESOLUTION: 512,
     DENSITY_DISSIPATION: 2.8,
     VELOCITY_DISSIPATION: 1.6,
@@ -37,7 +37,7 @@ let config = {
     PRESSURE_ITERATIONS: 12,
     CURL: 12,
     SPLAT_RADIUS: 0.12,
-    SPLAT_FORCE: 1800,
+    SPLAT_FORCE: 900,
     SHADING: false,
     COLORFUL: false,
     COLOR_UPDATE_SPEED: 10,
@@ -501,7 +501,8 @@ const displayShaderSource = `
     #endif
 
         float a = max(c.r, max(c.g, c.b));
-        gl_FragColor = vec4(c, a);
+        // Keep the simulation as a barely visible background wash.
+        gl_FragColor = vec4(c * 0.075, a * 0.075);
     }
 `;
 
@@ -1205,8 +1206,6 @@ function render (target) {
 
     if (!config.TRANSPARENT)
         drawColor(target, normalizeColor(config.BACK_COLOR));
-    if (target == null && config.TRANSPARENT)
-        drawCheckerboard(target);
     drawDisplay(target);
 }
 
@@ -1413,7 +1412,7 @@ function correctDeltaY (delta) {
     return delta;
 }
 
-function generateColor () { return { r: 0.38, g: 0.43, b: 0.39 }; }
+function generateColor () { return { r: 0.16, g: 0.19, b: 0.16 }; }
 
 function HSVtoRGB (h, s, v) {
     let r, g, b, i, f, p, q, t;
