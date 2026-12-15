@@ -4300,7 +4300,7 @@ function initializeAuthRoute() {
       setAuthNotice(friendlyAuthErrorMessage(error), "error");
     } finally {
       authRequestInFlight = false;
-      if (submit?.isConnected && !pendingAuthVerification) submit.disabled = false;
+      if (submit?.isConnected && !pendingAuthVerification) updateOtpResendButton(email);
     }
   };
 }
