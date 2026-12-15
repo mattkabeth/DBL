@@ -569,7 +569,6 @@ function render(scrollTarget = null) {
   const hash = location.hash || "#home";
   const route = routeFor(hash);
   const shell = cloneTemplate("app-shell-template");
-  resetPointerFluidLayer();
   const shellElement = shell.querySelector(".shell");
   shell
     .querySelector("[data-route-content]")
