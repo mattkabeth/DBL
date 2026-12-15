@@ -3921,6 +3921,8 @@ function isSafePostAuthRoute(route) {
 
 async function startSocialSignIn(provider, button) {
   if (!SOCIAL_AUTH_PROVIDERS.has(provider) || !button) return;
+  setAuthNotice("Social sign-in is temporarily unavailable. DBBLE requires email OTP verification for every account.", "error");
+  return;
   const selectedRole = document.querySelector('#authSignupFields input[name="role"]:checked')?.value;
   const role = selectedRole === "Business" ? "Business" :
     currentProfile?.account_type === "Business" ? "Business" : "Talent";
@@ -4670,6 +4672,23 @@ async function initializeApplication() {
       currentProfile = null;
       currentBusiness = null;
       updateAuthNavigation();
+      return;
+    }
+    if (
+      session?.user &&
+      event !== "SIGNED_OUT" &&
+      event !== "PASSWORD_RECOVERY" &&
+      localStorage.getItem("dbble-auth-otp-version") !== session.user.id
+    ) {
+      currentUser = null;
+      currentProfile = null;
+      currentBusiness = null;
+      updateAuthNavigation();
+      queueMicrotask(() => {
+        void supabase.auth.signOut({ scope: "local" }).catch((error) => {
+          console.error("DBBLE rejected a session without email OTP verification:", error);
+        });
+      });
       return;
     }
     currentUser = session?.user || null;
