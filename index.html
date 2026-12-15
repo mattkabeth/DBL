@@ -711,8 +711,8 @@
             <button id="authForgotPassword" class="text-link auth-mode-toggle auth-forgot-password" type="button" hidden>Forgot password?</button>
             <button id="authMagicLink" class="text-link auth-mode-toggle" type="button">Email me a sign-in code</button>
             <div id="authOtpArea" hidden>
-              <label for="authOtpCode">Sign-in code</label>
-              <input class="field" id="authOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="Enter the code from your email" />
+              <label for="authOtpCode">Email verification code</label>
+              <input class="field" id="authOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter your six-digit code" />
               <button class="btn btn-primary auth-submit" id="authVerifyOtp" type="button">Verify and continue</button>
               <button class="text-link auth-mode-toggle" id="authResendOtp" type="button">Resend code</button>
               
