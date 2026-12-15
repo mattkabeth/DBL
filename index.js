@@ -4493,7 +4493,7 @@ function initializePointerFluid() {
           age: 0,
           phase: direction + strandOffset * 0.8 + (Math.random() - 0.5) * 0.15,
           spin: strandOffset * 3 + (Math.random() - 0.5) * 0.75,
-          opacity: 0.004 + Math.random() * 0.004,
+          opacity: 0.001 + Math.random() * 0.0015,
           color,
         });
       }
@@ -4528,7 +4528,7 @@ function initializePointerFluid() {
         y: ((event.clientY - canvasBounds.top) / canvasBounds.height) *
           (canvas.height / pixelRatio),
       };
-      const color = "#78917b";
+      const color = "#69736a";
       addTrail(point, lastPoint, color);
       lastPoint = point;
       startDrawing();
