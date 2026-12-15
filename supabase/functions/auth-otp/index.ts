@@ -71,6 +71,44 @@ Deno.serve(async (request: Request) => {
       return json({ message: "Signup details are missing." }, 400);
     }
   }
+  if (action === "signin") {
+    const password = String(body.password || "");
+    if (password.length < 8 || password.length > 128) {
+      return json({ message: "Enter your account password." }, 400);
+    }
+
+    try {
+      const passwordResponse = await fetch(
+        `${supabaseUrl}/auth/v1/token?grant_type=password`,
+        {
+          method: "POST",
+          headers: {
+            "apikey": anonKey,
+            "Authorization": "Bearer " + anonKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email, password }),
+        },
+      );
+
+      if (!passwordResponse.ok) {
+        await passwordResponse.text();
+        return json({
+          authError: {
+            message: "Email or password is incorrect.",
+            code: "invalid_credentials",
+          },
+        }, 401);
+      }
+
+      // Never return or persist the temporary password-auth session.
+      await passwordResponse.body?.cancel();
+    } catch (error) {
+      console.error("Password verification request failed:", error);
+      return json({ message: "We couldn't verify your password right now. Please try again." }, 503);
+    }
+  }
+
 
   let reauthHeader = "";
   if (action === "reauth") {
