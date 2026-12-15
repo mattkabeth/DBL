@@ -3589,3 +3589,11 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
     top: -22px;
   }
 }
+
+.account-security-panel { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); display: grid; gap: 12px; text-align: left; }
+.account-security-panel h2 { margin: 4px 0 0; font-size: 20px; }
+.account-security-panel .prototype-note { margin: 0; }
+.account-security-panel label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 600; }
+.account-security-form { display: grid; gap: 8px; margin-top: 14px; }
+.account-security-form .btn { justify-self: start; }
+#reauthCodeArea { padding-top: 8px; }
