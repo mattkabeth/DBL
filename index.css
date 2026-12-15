@@ -3791,3 +3791,26 @@ html[data-text-size="extra-large"] body { zoom: 1.25; }
 .auth-layout:not(.onboarding-layout) > .auth-card > .eyebrow {
   text-align: center;
 }
+
+/* Final auth alignment: center the entire card on the viewport, including its header copy. */
+main.auth-layout:not(.onboarding-layout) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(calc(100% - 48px), 1200px);
+  max-width: 1200px;
+  margin-inline: auto;
+  justify-items: center;
+}
+main.auth-layout:not(.onboarding-layout) > section.auth-card {
+  width: min(100%, 680px);
+  max-width: 680px;
+  margin-inline: auto;
+  justify-self: center;
+}
+main.auth-layout:not(.onboarding-layout) > section.auth-card > .eyebrow,
+main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormTitle,
+main.auth-layout:not(.onboarding-layout) > section.auth-card > #authFormDescription {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
