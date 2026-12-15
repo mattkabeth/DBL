@@ -37,7 +37,19 @@ let postAuthRoute = null;
 let authMode = "signup";
 let passwordRecoveryPending = sessionStorage.getItem("dbble-password-recovery") === "true";
 let authStateReady = false;
-let pendingAuthVerification = null;
+let pendingAuthVerification = (() => {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem("dbble-pending-auth-verification") || "null");
+    const age = Date.now() - Number(pending?.createdAt || 0);
+    const validTypes = ["signup", "email", "recovery"];
+    const validModes = ["signup", "signin", "recovery"];
+    if (pending && typeof pending.email === "string" &&
+        validTypes.includes(pending.type) && validModes.includes(pending.mode) &&
+        Number.isFinite(age) && age >= 0 && age < 55 * 60 * 1000) return pending;
+  } catch {}
+  sessionStorage.removeItem("dbble-pending-auth-verification");
+  return null;
+})();
 let authRequestInFlight = false;
 let otpResendInterval = null;
 
@@ -3944,6 +3956,16 @@ async function startSocialSignIn(provider, button) {
   }
 }
 
+function savePendingAuthVerification(value) {
+  pendingAuthVerification = { ...value, createdAt: Date.now() };
+  sessionStorage.setItem("dbble-pending-auth-verification", JSON.stringify(pendingAuthVerification));
+}
+
+function clearPendingAuthVerification() {
+  pendingAuthVerification = null;
+  sessionStorage.removeItem("dbble-pending-auth-verification");
+}
+
 function otpCooldownStorageKey(email) {
   return "dbble-otp-cooldown:" + String(email || "").trim().toLowerCase();
 }
@@ -4032,6 +4054,7 @@ function initializeAuthRoute() {
   const passwordGroup = document.querySelector("#authPasswordGroup");
   const submit = document.querySelector("#authSubmitBtn");
   const socialOptions = document.querySelector("#authSocialOptions");
+  if (pendingAuthVerification) authMode = pendingAuthVerification.mode;
   setAuthMode(passwordRecoveryPending ? "recovery" : pendingAuthVerification?.mode || authMode || "signup");
   if (socialOptions) socialOptions.hidden = true;
   if (pendingAuthVerification) {
