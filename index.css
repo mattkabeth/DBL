@@ -227,13 +227,13 @@ a {
   display: block;
 }
 .brand-bars i:nth-child(1) {
-  background: var(--brand-walnut);
+  background: #526b59;
 }
 .brand-bars i:nth-child(2) {
-  background: var(--natural);
+  background: #71866b;
 }
 .brand-bars i:nth-child(3) {
-  background: var(--champagne);
+  background: #a5b394;
 }
 .nav-links {
   display: flex;
