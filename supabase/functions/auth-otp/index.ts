@@ -72,6 +72,35 @@ Deno.serve(async (request: Request) => {
       return json({ message: "Signup details are missing." }, 400);
     }
   }
+  if (action === "oauth") {
+    const authorization = request.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) {
+      return json({ message: "Complete provider sign-in before requesting an email code." }, 401);
+    }
+    try {
+      const identityResponse = await fetch(supabaseUrl + "/auth/v1/user", {
+        headers: { "apikey": anonKey, "Authorization": authorization },
+      });
+      const identity = await identityResponse.json().catch(() => ({}));
+      const linkedProviders = Array.isArray(identity.app_metadata?.providers)
+        ? identity.app_metadata.providers
+        : identity.identities?.map((item: { provider?: string }) => item.provider) || [];
+      const hasSupportedProvider = linkedProviders.some((provider: string) =>
+        ["google", "apple", "github"].includes(provider)
+      );
+      if (
+        !identityResponse.ok ||
+        String(identity.email || "").trim().toLowerCase() !== email ||
+        !hasSupportedProvider
+      ) {
+        return json({ message: "A matching verified provider session is required." }, 401);
+      }
+    } catch (error) {
+      console.error("OAuth identity verification failed:", error);
+      return json({ message: "We couldn't verify your provider session. Please try again." }, 503);
+    }
+  }
+
   if (action === "signin") {
     const password = String(body.password || "");
     if (password.length < 8 || password.length > 128) {
