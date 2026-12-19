@@ -3694,19 +3694,12 @@ async function ensureProfileExists(user) {
     user.user_metadata?.name ||
     user.email?.split("@")[0] ||
     "New member";
-  const preferredAccountType =
-    oauthContext?.role === "Business" ||
-    user.user_metadata?.preferred_account_type === "Business"
-      ? "Business"
-      : "Talent";
-
   const { error: createError } = await supabase
     .from("profiles")
     .upsert(
       {
         id: user.id,
         display_name: displayName,
-        account_type: preferredAccountType,
       },
       { onConflict: "id", ignoreDuplicates: true },
     );
@@ -3721,27 +3714,7 @@ async function ensureProfileExists(user) {
     .single();
   if (error) throw error;
 
-  let profile = data;
-  // The selected signup type is descriptive only, not an authorization claim.
-  if (
-    !profile.onboarding_completed_at &&
-    profile.account_type !== preferredAccountType
-  ) {
-    const { data: updatedProfile, error: updateError } = await supabase
-      .from("profiles")
-      .update({
-        account_type: preferredAccountType,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", user.id)
-      .select(
-        "id, display_name, username, avatar_url, bio, account_type, skills, headline, location, website_url, social_links, profile_visibility, cover_image_url, onboarding_completed_at",
-      )
-      .single();
-    if (updateError) throw updateError;
-    profile = updatedProfile;
-  }
-
+  const profile = data;
   currentProfile = profile;
   await loadCurrentBusiness(user);
   return profile;
@@ -3940,7 +3913,10 @@ async function startSocialSignIn(provider, button) {
     const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: redirectTo.toString() },
+      options: {
+        redirectTo: redirectTo.toString(),
+        data: { preferred_account_type: role },
+      },
     });
     if (error) throw error;
   } catch (error) {
@@ -4081,14 +4057,14 @@ async function completeOAuthOtpHandoff(user) {
   }
   postAuthRoute = context?.route || postAuthRoute || "#talent";
   try {
-    // Discard the provider session immediately. Only the subsequent email OTP
-    // session is accepted by DBBLE's mandatory-authentication gate.
+    // The Edge Function validates this live provider session before it sends
+    // the mandatory email code. Then discard the temporary provider session.
+    await requestAuthOtp("oauth", { email });
     const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
     if (signOutError) throw signOutError;
     currentUser = null;
     currentProfile = null;
     currentBusiness = null;
-    await requestAuthOtp("oauth", { email });
     savePendingAuthVerification({ email, type: "email", mode: "signin", provider: true });
     authMode = "signin";
     history.replaceState(null, "", "#auth");
