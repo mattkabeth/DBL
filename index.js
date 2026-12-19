@@ -2161,7 +2161,7 @@ async function updateSharedChecklistItem(item, isComplete, collaborationId) {
   const ids = [item.id];
   const collect = (parentId) => rows.filter((row) => row.parent_id === parentId).forEach((child) => { ids.push(child.id); collect(child.id); });
   collect(item.id);
-  const payload = { is_complete: isComplete, completed_by: isComplete ? currentUser?.id : null, completed_at: isComplete ? new Date().toISOString() : null, updated_at: new Date().toISOString() };
+  const payload = { is_complete: isComplete, updated_at: new Date().toISOString() };
   const { error } = await supabase.from("collaboration_checklist_items").update(payload).in("id", ids);
   if (error) { showToast(error.message || "Couldn't update checklist.", "error"); return; }
   await refreshCollaborationWorkspace(collaborationId);
