@@ -4476,7 +4476,6 @@ function initializeOnboardingRoute() {
       const profilePayload = {
         display_name: nextDisplayName,
         username: nextUsername || null,
-        account_type: isBusiness ? "Business" : "Talent",
         updated_at: now,
         onboarding_completed_at: now,
       };
